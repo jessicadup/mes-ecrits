@@ -6,7 +6,7 @@ const msg=t=>{$('#msg').textContent=t;clearTimeout(window._mt);if(t)window._mt=s
 const today=()=>new Date().toISOString().slice(0,10);
 const cnt=t=>({c:t.length,w:wordsOf(t)});
 const bad=e=>e.name==='OperationError'?'Mot de passe incorrect.':e.message;
-let editId=null,cur=[],lcur=[],PW=null,TOK='',LP=null;
+let editId=null,cur=[],lcur=[],PW=null,TOK='',LP=null,CP=null;
 const ED=initEditor($('#edbox'),'Écrivez ici…',{actions:true});
 
 const S=JSON.parse(localStorage.getItem('cfg')||'{}');
@@ -27,6 +27,7 @@ $('#unlock').onclick=async()=>{
  else{if(p!==$('#gpw2').value)return m('Les deux mots de passe sont différents.');TOK=$('#token').value.trim();if(!TOK)return m('Collez le jeton GitHub.')}
  PW=p;m('Connexion…');
  if(S.lp){try{LP=(await unlock(S.lp,p)).l}catch{}}
+ if(S.cp){try{CP=(await unlock(S.cp,p)).c}catch{}}
  try{await refresh(true);
   if(!S.tok){const c=cfg(),o={owner:c.o,repo:c.r,repo2:c.r2,branch:c.b,tok:await lock({t:TOK},p)};localStorage.setItem('cfg',JSON.stringify(o));Object.assign(S,o)}
   $('#gate').hidden=true;$('#app').hidden=false;$('#lock').hidden=false;document.body.classList.add('has-lock');
@@ -36,10 +37,11 @@ $('#unlock').onclick=async()=>{
 
 // Menu : Nouveau texte / Consultation / Voir le site (rien d'autre n'est affiché à la connexion)
 function view(v){
- $('#v-new').hidden=v!=='new';$('#v-list').hidden=v!=='list';$('#v-stats').hidden=v!=='stats';$('#lock').hidden=false;document.body.classList.add('has-lock');
+ $('#v-new').hidden=v!=='new';$('#v-list').hidden=v!=='list';$('#v-stats').hidden=v!=='stats';$('#v-cal').hidden=v!=='cal';$('#lock').hidden=false;document.body.classList.add('has-lock');
  document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
  if(v==='list')refresh();
  if(v==='stats')renderStats();
+ if(v==='cal')renderCal();
 }
 $('.menu').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.v==='new'&&(editId||DU.on()))reset();
@@ -244,12 +246,12 @@ $('#duo').onchange=()=>DU.toggle();
 let lpSaved=null;
 const SE=makeSession({
  isOn:()=>!!PW&&!$('#app').hidden,
- creds:()=>({sp:PW,lp:LP}),
+ creds:()=>({sp:PW,lp:LP,cp:CP}),
  async onLP(pw){if(LP||!PW||pw.length<10)return;try{const r=await load('lieu',pw);if(!r.sha)return;LP=pw;lcur=r.list;renderLieu()}catch{}},
- beforeLock:()=>{ED.exitFull()},
- clear:()=>{PW=null;TOK='';LP=null;lpSaved=null},
- async restore(p){const t=(await unlock(S.tok,p)).t;TOK=t;PW=p;if(S.lp){try{LP=(await unlock(S.lp,p)).l}catch{}}}});
-SE.wireLinks('.menu a.mbtn');
+ beforeLock:()=>{ED.exitFull();try{CALED.exitFull()}catch{}},
+ clear:()=>{PW=null;TOK='';LP=null;lpSaved=null;CP=null},
+ async restore(p){const t=(await unlock(S.tok,p)).t;TOK=t;PW=p;if(S.lp){try{LP=(await unlock(S.lp,p)).l}catch{}}if(S.cp){try{CP=(await unlock(S.cp,p)).c}catch{}}}});
+SE.wireLinks('.menu a.mbtn,#calprev');
 $('#lock button').onclick=()=>SE.lock();
 // Le mot de passe du lieu est mémorisé sur cet appareil, chiffré par le mot de passe du site (comme le jeton)
 async function saveLP(){try{const e=await lock({l:LP},PW);S.lp=e;const c=JSON.parse(localStorage.getItem('cfg')||'{}');c.lp=e;localStorage.setItem('cfg',JSON.stringify(c))}catch{}}

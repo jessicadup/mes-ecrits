@@ -37,7 +37,7 @@ function makeSession(o){
   if(m.t==='lp'){if(on()&&o.onLP&&typeof m.lp==='string')o.onLP(m.lp);return}
   if(m.t!=='need-creds')return;
   const c=on()?await o.creds():null;
-  ev.source.postMessage({t:'creds',sp:(c&&c.sp)||null,lp:(c&&c.lp)||null},location.origin)});
+  ev.source.postMessage({t:'creds',sp:(c&&c.sp)||null,lp:(c&&c.lp)||null,cp:(c&&c.cp)||null},location.origin)});
  function open(url){const w=window.open(url,'_blank');if(w)kids.add(w);return w}
  function wireLinks(sel){document.querySelectorAll(sel).forEach(a=>a.addEventListener('click',e=>{
   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;

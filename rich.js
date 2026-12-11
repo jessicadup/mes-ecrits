@@ -165,7 +165,7 @@ function initEditor(box,ph,opts){
  <div class="ed" contenteditable="true" role="textbox" aria-multiline="true" data-ph="${ph||''}"></div>
  <div class="anlist" hidden></div>
  <p class="cnt hint">Sélectionnez un mot ou un passage, puis utilisez les menus et les boutons ci-dessus.</p></div>`;
- const wrap=box.querySelector('.edwrap'),ed=box.querySelector('.ed'),fsb=box.querySelector('[data-f=full]'),cntEl=document.getElementById('cnt');
+ const wrap=box.querySelector('.edwrap'),ed=box.querySelector('.ed'),fsb=box.querySelector('[data-f=full]'),cntEl=opts.nocnt?null:document.getElementById('cnt');
  if(cntEl)wrap.appendChild(cntEl);
  let saved=null;const HL='rgba(255,224,102,.5)';
  try{document.execCommand('defaultParagraphSeparator',false,'p')}catch{}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><title>Le calendrier de l’après</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Dancing+Script:wght@600;700&family=Nunito+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--gold:#e8c46a;--red:#c4263a;--green:#1f6b4a;--ink:#f6e9d2;--soft:#d9bfa0;--serif:'Cormorant Garamond',Georgia,serif;--hand:'Dancing Script',cursive}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#12060b}
+body{margin:0;min-height:100vh;padding:2.6rem 1rem 3rem;color:var(--ink);font:17px/1.6 'Nunito Sans',system-ui,sans-serif;background:radial-gradient(ellipse at 50% -10%,#5a1226 0,#2a0a14 45%,#12060b 100%) fixed;overflow-x:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input{-webkit-user-select:text;user-select:text}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+header,main,footer{position:relative;z-index:2;max-width:46rem;margin:0 auto;text-align:center}
+.kick2{margin:0;color:var(--soft);letter-spacing:.18em;text-transform:uppercase;font-size:.78rem}
+h1{margin:.2rem 0 .1rem;font:700 clamp(2.6rem,9vw,4.2rem)/1.05 var(--hand);color:var(--gold);text-shadow:0 0 22px rgba(232,196,106,.35),0 2px 0 #7a5a1c}
+.sub{margin:0 0 1.2rem;font:italic 400 1.25rem var(--serif);color:var(--soft)}
+footer{margin-top:2.5rem;color:var(--soft);font-size:.85rem}
+#lights{position:fixed;top:0;left:0;right:0;height:28px;display:flex;justify-content:space-around;pointer-events:none;z-index:5}
+#lights:before{content:"";position:absolute;top:3px;left:0;right:0;border-top:2px solid #3a2a22}
+#lights i{position:relative;width:10px;height:15px;margin-top:5px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;animation:tw 2.4s ease-in-out infinite}
+#lights i:nth-child(4n+1){background:#ff4d5e;box-shadow:0 0 12px #ff4d5e}
+#lights i:nth-child(4n+2){background:#ffd466;box-shadow:0 0 12px #ffd466}
+#lights i:nth-child(4n+3){background:#4fd69c;box-shadow:0 0 12px #4fd69c}
+#lights i:nth-child(4n+4){background:#ff8fc2;box-shadow:0 0 12px #ff8fc2}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+#snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:snow linear infinite}
+@keyframes snow{to{transform:translate3d(36px,105vh,0)}}
+.card{margin:1.2rem auto;padding:1.4rem 1.2rem;max-width:34rem;border:1px solid rgba(232,196,106,.45);border-radius:14px;background:rgba(18,6,11,.6);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.card h2{margin:0 0 .4rem;font:700 2.3rem/1.1 var(--hand);color:var(--gold)}
+.card p{margin:.4rem 0}
+.big{font:600 2rem var(--serif);color:var(--gold)}
+.small{color:var(--soft);font-size:.9rem}
+.hello{font-size:1.05rem}
+.hello b{color:var(--gold)}
+.door input[type=password],.door input[type=text]{width:100%;margin:.6rem 0;padding:.7rem .9rem;border:1px solid rgba(232,196,106,.55);border-radius:8px;background:rgba(255,255,255,.07);color:var(--ink);font:inherit;text-align:center}
+.door label{display:flex;gap:.5rem;justify-content:center;align-items:center;font-size:.85rem;color:var(--soft)}
+.btn{padding:.7rem 1.6rem;border:0;border-radius:999px;background:linear-gradient(#e8c46a,#c99a2e);color:#3a1a05;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.btn:hover{filter:brightness(1.08)}
+.msg{min-height:1.4rem;color:#ff9aa6;margin:.4rem 0 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem;margin:1.4rem auto;max-width:44rem}
+@media(max-width:560px){.grid{grid-template-columns:repeat(2,1fr)}}
+.case{position:relative;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;overflow:hidden;padding:0;border:0;border-radius:14px;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.12);transition:transform .25s,filter .25s}
+.case:nth-child(4n+1){background:linear-gradient(145deg,#d02f44,#8a1727)}
+.case:nth-child(4n+2){background:linear-gradient(145deg,#25805a,#124a33)}
+.case:nth-child(4n+3){background:linear-gradient(145deg,#8a2a63,#4c1238)}
+.case:nth-child(4n+4){background:linear-gradient(145deg,#b87d1d,#6e4508)}
+.case:before,.case:after{content:"";position:absolute;background:rgba(232,196,106,.55)}
+.case:before{left:46%;width:8%;top:0;bottom:0}
+.case:after{top:46%;height:8%;left:0;right:0}
+.case .num{position:relative;z-index:2;font:700 clamp(2.3rem,9vw,3.3rem)/1 var(--hand);text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.case .sym{position:relative;z-index:2;font-size:1.7rem;line-height:1;text-shadow:0 2px 4px rgba(0,0,0,.5)}
+.case small{position:relative;z-index:2;font-size:.72rem;opacity:.9}
+.case.go{animation:glow 2.8s ease-in-out infinite}
+.case.go:hover{transform:translateY(-5px) rotate(-2deg)}
+.case.wait{filter:saturate(.6) brightness(.8)}
+.case.open{background:rgba(255,255,255,.06)!important;box-shadow:inset 0 0 0 1px rgba(232,196,106,.5)}
+.case.open:before,.case.open:after{display:none}
+.case.open .num,.case.open .sym{opacity:.7}
+.case.shake{animation:shake .45s}
+@keyframes glow{0%,100%{box-shadow:0 6px 16px rgba(0,0,0,.45),0 0 0 rgba(232,196,106,0)}50%{box-shadow:0 6px 16px rgba(0,0,0,.45),0 0 22px rgba(232,196,106,.55)}}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+#ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(10,3,6,.82)}
+.modal{width:min(36rem,100%);max-height:92vh;overflow:auto;padding:1.2rem;text-align:center;border:1px solid rgba(232,196,106,.6);border-radius:16px;background:linear-gradient(#3a0f1d,#220912);box-shadow:0 20px 60px rgba(0,0,0,.6);animation:pop .45s cubic-bezier(.2,1.2,.3,1)}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotate(-4deg)}to{opacity:1;transform:none}}
+.kick{margin:0 0 .8rem;font:700 1.6rem var(--hand);color:var(--gold)}
+.paper{padding:1.2rem 1.3rem;border-radius:10px;background:#fbf3e2;color:#3a2a2a;text-align:left;font:400 1.3rem/1.7 var(--serif);overflow-wrap:anywhere}
+.paper p{margin:0 0 1em}.paper ul,.paper ol{margin:0 0 1em 1.4em;padding:0}.paper h2{font-size:1.5em;margin:.4em 0}.paper h3{font-size:1.25em;margin:.4em 0}
+.ph{display:block;max-width:100%;max-height:68vh;margin:0 auto;border:6px solid #fbf3e2;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);-webkit-user-drag:none;pointer-events:none}
+.modal .btn{margin-top:1rem}
+#toast{position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%);max-width:92vw;margin:0;padding:.7rem 1.1rem;border-radius:10px;background:#f6e9d2;color:#3a1a05;z-index:80;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#pv{position:relative;z-index:6;max-width:46rem;margin:0 auto 1rem;padding:.6rem .8rem;border:1px dashed var(--gold);border-radius:10px;background:rgba(0,0,0,.35);font-size:.85rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center}
+#pv select,#pv button{padding:.3rem .6rem;border:1px solid var(--gold);border-radius:6px;background:#2a0a14;color:var(--ink);font:inherit}
+.cfw{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
+.cf{position:absolute;top:-14px;width:8px;height:14px;opacity:.95;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snow{display:none}}
+@media print{body{display:none!important}}
+</style></head>
+<body>
+<div id="lights" aria-hidden="true"></div><div id="snow" aria-hidden="true"></div>
+<div id="pv" hidden></div>
+<header><p class="kick2">Rien que pour toi</p><h1>Le calendrier de l’après</h1><p class="sub">Huit jours, huit surprises. Sages ? Pas sûr… 😈</p></header>
+<main id="stage"></main>
+<footer>À ouvrir à l’abri des regards 🔥</footer>
+<div id="ov" hidden></div><p id="toast" role="status" hidden></p>
+<script src="config.js?v=20261210a"></script><script src="crypto.js?v=20261210a"></script><script src="rich.js?v=20261210a"></script><script src="calendrier.js?v=20261210a"></script>
+</body></html>
