@@ -68,10 +68,7 @@ function home(){
   $('#res').innerHTML=q?(r.length?list(r,true):'<p class="empty">Aucun résultat.</p>'):''}}
 
 function cat(c){
- if(c==='grivois'){
-  const mine=sortD(lieu.filter(x=>x.by!=='invite'&&!x.duo)),his=sortD(lieu.filter(x=>x.by==='invite')),duos=lieu.filter(x=>x.duo).sort(byOrder);
-  const cp=innerWidth<=900;
-  main.innerHTML='<a class="back" href="#/">← Revenir</a><div class="mir" style="display:flex;flex-direction:column;gap:2.5rem;margin-top:2rem;'+(cp?'padding:0 36px;':'')+'"><section class="mine" style="text-align:left;min-height:'+(cp?'8rem':'16rem')+'">'+(lieu.length?(mine.length?grouped(mine,catsOf(lieuCats,'grivois','moi'),byOrder,'lieu-moi'):''):'<p class="empty">Rien ici pour l’instant.</p>')+'</section>'+(duos.length?'<section class="duo" style="text-align:center">'+acc('lieu-duo:q','À quatre mains',duos.length,list(duos),duos)+'</section>':'')+'<section class="his" style="text-align:right;min-height:'+(cp?'10rem':'20rem')+'">'+(his.length?grouped(his,catsOf(lieuCats,'grivois','invite'),byOrder,'lieu-invite'):'')+'</section></div>';return}
+ if(c==='grivois')return shelvesView();
  main.innerHTML=`<h1>${CATS[c][0]}</h1><p class="lead">${CATS[c][1]}</p>`+(of(c).length?grouped(of(c),catsOf(mcats,c),(a,b)=>(a.date||'').localeCompare(b.date||'')*(c==='roman'?1:-1),c):'<p class="empty">Rien ici pour l’instant.</p>');
 }
 
@@ -80,7 +77,7 @@ function show(id){
  const g=t.category==='grivois';if(g&&!lieuOk){location.hash='#/envers';return}
  markSeen(t);
  let top='',nav='';const lhn=+t.lh,lhs=lhn>=1&&lhn<=3?` style="line-height:${lhn}"`:'';
- if(t.cat){const c=(g?lieuCats:mcats).find(x=>x.id===t.cat),sib=siblings(t,g?lieu:texts),i=sib.findIndex(x=>x.id===t.id);
+ if(t.cat&&!g){const c=mcats.find(x=>x.id===t.cat),sib=siblings(t,texts),i=sib.findIndex(x=>x.id===t.id);
   if(c&&i>=0){top=`<p class="catline" style="margin:1.4rem 0 0;color:var(--accent);font-size:.9rem">${esc(c.name)} · ${i+1} / ${sib.length}</p>`;
    const bs='display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.8rem;padding:0 1.2rem;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--ink);flex:1 1 13rem;text-align:center';
    nav=`<div class="chnav" style="display:flex;flex-wrap:wrap;gap:.7rem;margin-top:2.5rem">${i>0?`<a class="chbtn" style="${bs}" href="#/t/${sib[i-1].id}">← Chapitre précédent</a>`:'<span style="flex:1 1 13rem"></span>'}${i<sib.length-1?`<a class="chbtn" style="${bs}" href="#/t/${sib[i+1].id}">Chapitre suivant →</a>`:'<span style="flex:1 1 13rem"></span>'}</div>`}}
