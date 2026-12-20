@@ -62,7 +62,7 @@ function rubHtml(){
 
 function home(){
  if(lieuOnly){main.innerHTML='<p style="text-align:center;margin:3rem 0"><button class="ghost" id="reopen" type="button">Saisir le mot de passe du lieu</button></p>';$('#reopen').onclick=openDoor;return}
- main.innerHTML='<input type="search" id="q" placeholder="Rechercher un texte…" aria-label="Rechercher un texte" autocomplete="off" style="margin-bottom:1.2rem"><div id="res"></div><div id="cats">'+rubHtml()+'</div>';
+ main.innerHTML='<input type="search" id="q" placeholder="Rechercher un texte…" aria-label="Rechercher un texte" autocomplete="off" style="margin-bottom:1.2rem"><div id="res"></div><div id="cats">'+mainShelves()+'</div>';
  $('#q').oninput=e=>{const q=nrm(e.target.value.trim());$('#cats').hidden=!!q;
   const r=q?texts.filter(t=>{const v=plain[t.id]||t;return t.category!=='grivois'&&v.title&&nrm(v.title+' '+v.body).includes(q)}).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||String(a.id).localeCompare(String(b.id))):[];
   $('#res').innerHTML=q?(r.length?list(r,true):'<p class="empty">Aucun résultat.</p>'):''}}
@@ -77,10 +77,6 @@ function show(id){
  const g=t.category==='grivois';if(g&&!lieuOk){location.hash='#/envers';return}
  markSeen(t);
  let top='',nav='';const lhn=+t.lh,lhs=lhn>=1&&lhn<=3?` style="line-height:${lhn}"`:'';
- if(t.cat&&!g){const c=mcats.find(x=>x.id===t.cat),sib=siblings(t,texts),i=sib.findIndex(x=>x.id===t.id);
-  if(c&&i>=0){top=`<p class="catline" style="margin:1.4rem 0 0;color:var(--accent);font-size:.9rem">${esc(c.name)} · ${i+1} / ${sib.length}</p>`;
-   const bs='display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.8rem;padding:0 1.2rem;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--ink);flex:1 1 13rem;text-align:center';
-   nav=`<div class="chnav" style="display:flex;flex-wrap:wrap;gap:.7rem;margin-top:2.5rem">${i>0?`<a class="chbtn" style="${bs}" href="#/t/${sib[i-1].id}">← Chapitre précédent</a>`:'<span style="flex:1 1 13rem"></span>'}${i<sib.length-1?`<a class="chbtn" style="${bs}" href="#/t/${sib[i+1].id}">Chapitre suivant →</a>`:'<span style="flex:1 1 13rem"></span>'}</div>`}}
  main.innerHTML=`<a class="back" href="#/${g?'envers':''}">← ${g?'Le lieu sûr':'Retour'}</a>${top}<h1 style="margin-top:${top?'.4rem':'1.5rem'}">${esc(t.title)}</h1><p class="lead">${fmt(t.date)} · ${rt(t.body)}</p><div class="text"${lhs}>${t.duo?duoView(t):t.html?sanitize(t.html):body(t.body)}</div>${nav}`;
 }
 

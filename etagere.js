@@ -47,6 +47,14 @@ body.bk-lock{overflow:hidden}
 .bkso:hover b{color:#fff3c9}
 .bkso b{display:block;font:500 1.25rem/1.25 var(--serif)}
 .bkso span{color:var(--soft);font-size:.85rem}
+.shm .rb{border-bottom-color:#b8925f;box-shadow:0 8px 10px -7px rgba(60,40,20,.45);background:linear-gradient(transparent 78%,rgba(180,140,90,.1))}
+.shm .spn{color:#fffdf5;border-top-color:#e9d9a8;border-bottom-color:#e9d9a8}
+.shm .spn .kn{color:#f3e2a8}
+.shm .sh{background:#f3ead2}
+@media(prefers-color-scheme:dark){.shm .rb{border-bottom-color:#7a5f3a}}
+body:not(.envers) #bkov .bkbar h2{color:#f4f6f3}
+body:not(.envers) #bkov .bknav{color:#cfd5d0}
+body:not(.envers) .bkso:hover b{color:var(--accent)}
 @media(max-width:759px){.bkbook{width:100vw;height:calc(100vh - 7.5rem);border-width:5px}.bkbar,.bknav{width:100vw;padding:0 .6rem;box-sizing:border-box}.bkview{padding:1.1rem 1rem}}
 @media(prefers-reduced-motion:reduce){.spn,.sh,#bkov{transition:none;animation:none}}
 @media print{#bkov{display:none}}
@@ -58,9 +66,9 @@ const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion
 let REG=[],ov=null,hk=null;
 
 const spine=(b,kind)=>{const n=b.texts.length,h=hs(b.key),S=seenSet(),nn=b.texts.filter(t=>isNew(t,S)).length,sm=innerWidth<=560;
- return `<button type="button" class="spn spn-${kind}" data-i="${b.i}" aria-label="Ouvrir le livre ${esc(b.title)}" style="--c:${COL[h%COL.length]};height:${Math.min(240,Math.max(120+h%36,66+b.title.length*10))}px;width:${(sm?34:38)+Math.min(n*2,sm?10:12)}px"><span class="kn">${KNOT[kind]}</span><span class="tt">${esc(b.title)}</span>${nn?`<span class="nwc" aria-label="${nn} nouveau${nn>1?'x':''}">${nn}</span>`:''}</button>`};
+ return `<button type="button" class="spn spn-${kind}" data-i="${b.i}" aria-label="Ouvrir le livre ${esc(b.title)}" style="--c:${b.col||COL[h%COL.length]};height:${Math.min(240,Math.max(120+h%36,66+b.title.length*10))}px;width:${(sm?34:38)+Math.min(n*2,sm?10:12)}px"><span class="kn">${b.kn||KNOT[kind]}</span><span class="tt">${esc(b.title)}</span>${nn?`<span class="nwc" aria-label="${nn} nouveau${nn>1?'x':''}">${nn}</span>`:''}</button>`};
 const sheet=(t,kind)=>{const h=hs(t.id);
- return `<a class="sh" href="#/t/${esc(t.id)}" title="${esc(t.title)}" style="--r:${(h%17)-8}deg;--y:${(h>>3)%9-4}px"><span class="kn">${KNOT[kind]}</span><span class="tt">${esc(t.title)}</span>${isNew(t)?'<span class="nwc" aria-label="nouveau">•</span>':''}</a>`};
+ return `<a class="sh" href="#/t/${esc(t.id)}" title="${esc(t.title)}" style="--r:${(h%17)-8}deg;--y:${(h>>3)%9-4}px">${KNOT[kind]?`<span class="kn">${KNOT[kind]}</span>`:''}<span class="tt">${esc(t.title)}</span>${isNew(t)?'<span class="nwc" aria-label="nouveau">•</span>':''}</a>`};
 function shelf(kind,align,books,sheets){
  if(!books.length&&!sheets.length)return'';
  const per=innerWidth<=560?5:8;let h='';
@@ -82,11 +90,33 @@ window.shelvesView=function(){
   +(B.books.length?'<section class="duo" style="text-align:center">'+shelf('d','c',B.books,[])+'</section>':'')
   +'<section class="his" style="text-align:right;min-height:'+(cp?'10rem':'20rem')+'">'+shelf('c','r',C.books,C.sheets)+'</section></div>'};
 
+// ---------- page principale : une étagère, un ornement par rubrique ----------
+const SV=d=>`<svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ORN={
+ fleur:SV('<circle cx="14" cy="14" r="3" fill="currentColor"/>'+[0,60,120,180,240,300].map(a=>`<ellipse cx="14" cy="6.8" rx="2.9" ry="4.6" transform="rotate(${a} 14 14)"/>`).join('')),
+ sommet:SV('<path d="M2 25L11 9l5 8 3-4 7 12z"/><path d="M11 9V2.5M11 2.5l7 2.6-7 2.6"/>'),
+ ecrou:SV('<rect x="3" y="5" width="22" height="18" rx="2"/><circle cx="6.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="21.5" cy="8.5" r=".9" fill="currentColor"/><text x="14" y="16" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-family="Georgia,serif">N°</text><path d="M8.5 21v-3M11.5 21v-3M14.5 21v-3M17.5 21v-3M7.5 19.5l11-1.5"/>'),
+ feuille:SV('<path d="M5 23C5 11 13 4 24 4c0 11-6 19-17 19z"/><path d="M5 23L16 12"/>'),
+ etoile:SV('<path d="M14 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>'),
+ losange:SV('<path d="M14 3l9 11-9 11-9-11z"/><path d="M14 3v22"/>')};
+const ornFor=name=>{const n=String(name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/roman|temoignage|fille/.test(n))return ORN.fleur;
+ if(/challenge|defi/.test(n))return ORN.sommet;
+ if(/numero|ecrou|^n\W?\d/.test(n))return ORN.ecrou;
+ return[ORN.feuille,ORN.etoile,ORN.losange][hs(n)%3]};
+window.mainShelves=function(){
+ closeBook(false);REG=[];
+ const{g,rest}=groupTexts(texts,catsOf(mcats,'main'));
+ const books=g.filter(x=>x.items.length).map((x,i)=>reg({key:x.cat.id,title:x.cat.name,texts:x.items,som:true,kn:ornFor(x.cat.name),col:['#5f7f64','#7a6a80','#5b7488','#8a6f5a','#6c7f7a'][i%5]}));
+ const h=shelf('o','l',books,[...rest].sort(byOrder));
+ return h?'<div class="shm">'+h+'</div>':'<p class="empty">Rien ici pour l’instant.</p>'};
+
 // ---------- livre ouvert ----------
 function closeBook(refresh){
  if(!ov)return;
  ov.remove();ov=null;document.body.classList.remove('bk-lock');
  if(hk){document.removeEventListener('keydown',hk.key);removeEventListener('resize',hk.rs);hk=null}
+ if(refresh&&document.body.classList.contains('home')&&document.getElementById('cats')){const y=scrollY;document.getElementById('cats').innerHTML=mainShelves();scrollTo(0,y)}
  if(refresh&&document.body.classList.contains('envers')&&typeof cat==='function'&&!/^#\/t\//.test(location.hash)){const y=scrollY;shelvesView();scrollTo(0,y)}}
 
 function openBook(b){
