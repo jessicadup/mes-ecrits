@@ -1,12 +1,12 @@
-// Calendrier de l'après (page du destinataire) : 8 cases, du 25 décembre au 1er janvier.
-// Verrou simple : la date de l'appareil. Avant le 25 décembre, seul un écran d'attente s'affiche (rien n'est demandé ni chargé).
+// Calendrier de l'après (page du destinataire) : 10 cases, du 23 décembre au 1er janvier.
+// Verrou simple : la date de l'appareil. Avant le 23 décembre, seul un écran d'attente s'affiche (rien n'est demandé ni chargé).
 // Règle : on ouvre la case de son choix ; la k-ième case ouverte révèle toujours la surprise n° k. Cases ouvertes mémorisées sur l'appareil (localStorage « calOpen »).
 // Ouverte depuis la page admin (bouton « Aperçu ») : mode aperçu, à n'importe quelle date simulée, rien n'est mémorisé.
 (()=>{
 const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const N=8,START=new Date(2026,11,25),KEY='calOpen',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SYM=['🎄','⭐','🔔','🕯️','🍷','😈','🍾','💋'];
-const DL=['25 décembre','26 décembre','27 décembre','28 décembre','29 décembre','30 décembre','31 décembre','1er janvier'];
+const N=10,START=new Date(2026,11,23),KEY='calOpen',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SYM=['🎄','⭐','🔔','🕯️','🍷','😈','🍾','💋','🎁','🔥'];
+const DL=['23 décembre','24 décembre','25 décembre','26 décembre','27 décembre','28 décembre','29 décembre','30 décembre','31 décembre','1er janvier'];
 const T={
  nope:'Pas plus d’une case par jour ! La patience a ses récompenses 😈',
  notready:'Cette surprise n’est pas encore prête… reviens un peu plus tard.',
@@ -18,7 +18,7 @@ let DAYS=null,OPEN={},PREV=false,SIM=1,CR={};
 const stage=$('#stage'),ov=$('#ov');
 const okImg=s=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s||'');
 const D0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
-const elapsed=()=>PREV?SIM:Math.min(N,Math.round((D0()-START)/864e5)+1); // jours écoulés depuis le 25 décembre (0 ou moins : pas encore)
+const elapsed=()=>PREV?SIM:Math.min(N,Math.round((D0()-START)/864e5)+1); // jours écoulés depuis le 23 décembre (0 ou moins : pas encore)
 const loadOpen=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'{}'),r={};
  if(o&&typeof o==='object')for(const c in o){const k=+o[c];if(+c>=1&&+c<=N&&k>=1&&k<=N)r[c]=k}return r}catch{return{}}};
 const saveOpen=()=>{if(PREV)return;try{localStorage.setItem(KEY,JSON.stringify(OPEN))}catch{}};
@@ -34,7 +34,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 // Écrans
 function waitScreen(){
  const until=PREV?1:Math.max(1,Math.round((START-D0())/864e5));
- stage.innerHTML=`<section class="card"><h2>Patience…</h2><p>La première case s’ouvrira le <b>25 décembre</b>.</p><p class="big">Encore ${until} jour${until>1?'s':''}</p><p class="small">Tu as le droit de rêver… pas de tricher 😈</p></section>`}
+ stage.innerHTML=`<section class="card"><h2>Patience…</h2><p>La première case s’ouvrira le <b>23 décembre</b>.</p><p class="big">Encore ${until} jour${until>1?'s':''}</p><p class="small">Tu as le droit de rêver… pas de tricher 😈</p></section>`}
 function doorScreen(){
  stage.innerHTML=`<form class="card door" id="door"><h2>Chut…</h2><p>Pour entrer, il faut connaître le mot de passe.</p><input type="password" id="dp" placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe"><label><input type="checkbox" id="dsp"> Afficher le mot de passe</label><p><button class="btn" type="submit">Entrer</button></p><p class="msg" id="dm" role="status"></p></form>`;
  $('#dsp').onchange=e=>{$('#dp').type=e.target.checked?'text':'password'};
@@ -86,7 +86,7 @@ async function fetchCal(pw){
 
 // Aperçu (page ouverte depuis l'admin) : jour simulé au choix, rien n'est mémorisé
 function previewBar(){const p=$('#pv');p.hidden=false;
- p.innerHTML='<b>Aperçu</b><label>Jour simulé : <select id="pvs"><option value="0">Avant le 25 décembre</option>'+DL.map((d,i)=>`<option value="${i+1}">${d} (jour ${i+1})</option>`).join('')+'</select></label><button type="button" id="pvr">Refermer toutes les cases</button><span>Rien n’est mémorisé.</span>';
+ p.innerHTML='<b>Aperçu</b><label>Jour simulé : <select id="pvs"><option value="0">Avant le 23 décembre</option>'+DL.map((d,i)=>`<option value="${i+1}">${d} (jour ${i+1})</option>`).join('')+'</select></label><button type="button" id="pvr">Refermer toutes les cases</button><span>Rien n’est mémorisé.</span>';
  $('#pvs').value=String(SIM);
  $('#pvs').onchange=()=>{SIM=+$('#pvs').value;route()};
  $('#pvr').onclick=()=>{OPEN={};route()}}

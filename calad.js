@@ -1,4 +1,4 @@
-// Calendrier de l'après (page admin) : 8 cases, du 25 décembre au 1er janvier.
+// Calendrier de l'après (page admin) : 10 cases, du 23 décembre au 1er janvier.
 // Les 8 surprises (texte ou photo) sont dans calendrier.json (dépôt du lieu), chiffré avec le mot de passe du calendrier (CP, mémorisé chiffré sur l'appareil, comme celui du lieu).
 // Utilise les outils de admin.js (cfg, hd, msg, fr, ...) : à charger après admin.js.
 (function(){if(document.getElementById('calad-css'))return;const s=document.createElement('style');s.id='calad-css';s.textContent=`
@@ -14,8 +14,8 @@ a#calprev{display:inline-flex;align-items:center;box-sizing:border-box;height:2.
 a#calprev:hover{background:var(--accent);color:var(--on)}
 `;document.head.appendChild(s)})();
 
-const CAL_SYM=['🎄','⭐','🔔','🕯️','🍷','😈','🍾','💋'];
-const CAL_DATE=['25 décembre','26 décembre','27 décembre','28 décembre','29 décembre','30 décembre','31 décembre','1er janvier'];
+const CAL_SYM=['🎄','⭐','🔔','🕯️','🍷','😈','🍾','💋','🎁','🔥'];
+const CAL_DATE=['23 décembre','24 décembre','25 décembre','26 décembre','27 décembre','28 décembre','29 décembre','30 décembre','31 décembre','1er janvier'];
 let CALD={},CALSHA=null,calDay=0,calImg=null;
 const CALED=initEditor($('#calbox'),'Écrivez la surprise ici…',{nocnt:true});
 const calOkImg=s=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s||'');
