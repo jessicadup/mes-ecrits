@@ -1,4 +1,4 @@
-// Calendrier de l'après (page admin) : 10 cases, du 23 décembre au 1er janvier.
+// Calendrier de l'après (page admin) : 10 cases (chaque jour : titre facultatif + texte ou photo), du 23 décembre au 1er janvier.
 // Les 8 surprises (texte ou photo) sont dans calendrier.json (dépôt du lieu), chiffré avec le mot de passe du calendrier (CP, mémorisé chiffré sur l'appareil, comme celui du lieu).
 // Utilise les outils de admin.js (cfg, hd, msg, fr, ...) : à charger après admin.js.
 (function(){if(document.getElementById('calad-css'))return;const s=document.createElement('style');s.id='calad-css';s.textContent=`
@@ -58,7 +58,7 @@ function calGrid(){
  $('#calgrid').innerHTML=CAL_DATE.map((dt,i)=>{const k=i+1,d=CALD[k];
   const st=!d?'<span class="calst empty">Vide</span>':d.t==='photo'?'<span class="calst ok">📷 Photo</span>':`<span class="calst ok">✎ Texte · ${fr(wordsOf(d.body||''))} mot${wordsOf(d.body||'')>1?'s':''}</span>`;
   const th=d&&d.t==='photo'&&calOkImg(d.img)?`<img src="${d.img}" alt="">`:'';
-  return `<div class="calc"><div class="calh">${k}<span>${CAL_SYM[i]}</span></div><p class="cald">${dt}</p>${th}${st}<button class="ghost" data-k="${k}" type="button">${d?'Modifier':'Ajouter'}</button></div>`}).join('')}
+  return `<div class="calc"><div class="calh">${k}<span>${CAL_SYM[i]}</span></div><p class="cald">${dt}</p>${d&&d.title?`<p class="cald"><b>${esc(d.title)}</b></p>`:''}${th}${st}<button class="ghost" data-k="${k}" type="button">${d?'Modifier':'Ajouter'}</button></div>`}).join('')}
 $('#calgrid').onclick=ev=>{const b=ev.target.closest('button[data-k]');if(b)calOpenForm(+b.dataset.k)};
 
 const calType=()=>document.querySelector('input[name=calty]:checked').value;
@@ -68,7 +68,7 @@ document.querySelectorAll('input[name=calty]').forEach(r=>r.onchange=calSwitch);
 function calOpenForm(k){calDay=k;const d=CALD[k];
  $('#calft').textContent='Jour '+k+' · '+CAL_DATE[k-1]+' '+CAL_SYM[k-1];
  document.querySelector('input[name=calty][value='+(d&&d.t==='photo'?'photo':'text')+']').checked=true;
- calImg=d&&d.t==='photo'?d.img:null;
+ calImg=d&&d.t==='photo'?d.img:null;$('#caltitle').value=d&&d.title?d.title:'';
  if(d&&d.t==='text')CALED.set(d.html||plainToHtml(d.body));else CALED.clear();
  $('#calfile').value='';calSwitch();calShowImg();$('#calform').hidden=false;
  try{$('#calform').scrollIntoView({behavior:'smooth',block:'start'})}catch{}}
@@ -100,6 +100,7 @@ async function calChange(fn,ok,newPw){
 $('#calsave').onclick=async()=>{const k=calDay;if(!k||!CP)return;let e;
  if(calType()==='photo'){if(!calImg)return msg('Choisissez d’abord une photo.');e={t:'photo',img:calImg}}
  else{const text=CALED.text();if(!text)return msg('Il manque le texte.');e={t:'text',html:CALED.html(),body:text}}
+ const ti=$('#caltitle').value.trim().slice(0,60);if(ti)e.title=ti;
  if(await calChange(d=>{d[k]=e},'Jour '+k+' enregistré.'))calCloseForm()};
 $('#calclear').onclick=async()=>{const k=calDay;if(!k||!CP)return;
  if(!CALD[k]){calCloseForm();return}

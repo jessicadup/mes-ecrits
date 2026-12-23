@@ -14,8 +14,9 @@ const T={
  net:'Connexion impossible pour le moment. Réessaie dans un instant.',
  bad:'Mot de passe incorrect.'};
 const OWNER=CFG.owner||(location.hostname.endsWith('github.io')?location.hostname.split('.')[0]:'');
-let DAYS=null,OPEN={},PREV=false,SIM=1,CR={};
+let DAYS=null,OPEN={},PREV=false,SIM=1,CR={},ARM=0; // ARM : case dont le titre est dévoilé (1er clic)
 const stage=$('#stage'),ov=$('#ov');
+const titleOf=k=>String((DAYS&&DAYS[k]&&DAYS[k].title)||'').trim().slice(0,80);
 const okImg=s=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s||'');
 const D0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
 const elapsed=()=>PREV?SIM:Math.min(N,Math.round((D0()-START)/864e5)+1); // jours écoulés depuis le 23 décembre (0 ou moins : pas encore)
@@ -49,10 +50,13 @@ function gridScreen(){
  else hello='Plus de case pour aujourd’hui… Reviens demain, la surprise vaut l’attente 🔥';
  let g='';
  for(let c=1;c<=N;c++){const k=OPEN[c];
-  g+=k?`<button type="button" class="case open" data-c="${c}" aria-label="Case ${c}, ouverte : revoir la surprise ${k}"><span class="num">${c}</span><span class="sym">${SYM[c-1]}</span><small>surprise n° ${k}</small></button>`
-   :`<button type="button" class="case ${A>0?'go':'wait'}" data-c="${c}" aria-label="Case ${c}, à ouvrir"><span class="num">${c}</span><span class="sym">${SYM[c-1]}</span></button>`}
+  const nx=Math.max(0,...Object.values(OPEN))+1;
+  if(k){const ti=titleOf(k);g+=`<button type="button" class="case open" data-c="${c}" aria-label="Case ${c}, ouverte : revoir ${ti?E(ti):'la surprise '+k}"><span class="num">${c}</span><span class="sym">${SYM[c-1]}</span><small>${ti?E(ti):'surprise n° '+k}</small></button>`}
+  else if(ARM===c&&A>0){const ti=titleOf(nx);g+=`<button type="button" class="case go armed" data-c="${c}" aria-label="Case ${c} : ${E(ti)}. Touche encore pour ouvrir"><span class="ttl">${E(ti)}</span><small>Touche encore pour ouvrir</small></button>`}
+  else g+=`<button type="button" class="case ${A>0?'go':'wait'}" data-c="${c}" aria-label="Case ${c}, à ouvrir"><span class="num">${c}</span><span class="sym">${SYM[c-1]}</span></button>`}
  stage.innerHTML=`<section class="card hello">${hello}</section><div class="grid" id="grid">${g}</div>`}
 function route(){
+ ARM=0;
  if(elapsed()<=0)waitScreen();else if(!DAYS)doorScreen();else gridScreen()}
 
 // Ouverture
@@ -61,12 +65,14 @@ function openCase(c){
  if(avail()<=0){const b=stage.querySelector(`.case[data-c="${c}"]`);if(b&&!RM){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}toast(T.nope);return}
  const k=Math.max(0,...Object.values(OPEN))+1;
  if(!DAYS[k]){toast(T.notready);return}
- OPEN[c]=k;saveOpen();show(k);gridScreen()}
+ // 1er clic : le titre (s'il y en a un) se dévoile sur la case ; 2e clic : la case s'ouvre
+ if(titleOf(k)&&ARM!==c){ARM=c;gridScreen();const b=stage.querySelector(`.case[data-c="${c}"]`);if(b)b.focus();return}
+ ARM=0;OPEN[c]=k;saveOpen();show(k);gridScreen()}
 function show(k){
  const d=DAYS[k]||{};let body;
  if(d.t==='photo'&&okImg(d.img))body=`<img class="ph" src="${d.img}" alt="Photo de la surprise ${k}" draggable="false">`;
  else body=`<div class="paper">${sanitize(d.html||plainToHtml(d.body))}</div>`;
- ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Surprise ${k}"><p class="kick">${SYM[k-1]} Surprise n° ${k} · ${DL[k-1]}</p>${body}<p><button type="button" class="btn" id="cl">Refermer</button></p></div>`;
+ ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="${titleOf(k)?E(titleOf(k)):'Surprise '+k}"><p class="kick">${SYM[k-1]} ${titleOf(k)?E(titleOf(k)):'Surprise n° '+k+' · '+DL[k-1]}</p>${titleOf(k)?`<p class="small">Surprise n° ${k} · ${DL[k-1]}</p>`:''}${body}<p><button type="button" class="btn" id="cl">Refermer</button></p></div>`;
  ov.hidden=false;confetti();$('#cl').focus()}
 function closeOv(){ov.hidden=true;ov.innerHTML=''}
 function confetti(){if(RM)return;const w=document.createElement('div');w.className='cfw';const C=['#e8c46a','#c4263a','#2fbf84','#f2a1b3','#ffffff'];
