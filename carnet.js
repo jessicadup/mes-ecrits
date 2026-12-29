@@ -3,11 +3,16 @@
 function makeCarnet(who){
  const q=s=>document.querySelector(s),v=q('#v-new'),STORE=who==='moi'?'cfg':'cfgL';
  const F=[['narr','Narration globale'],['cles','Passages clés à reprendre'],['perso','Protagonistes et antagonistes'],['libre','Notes libres']];
+ const T={perso:['Personnage',[['surnoms','Surnoms'],['age','Âge'],['naissance','Naissance (date, lieu)'],['corps','Corps',1],['caractere','Caractère',1],['role','Posture et rôle',1],['notes','Notes',1]]],
+  lieu:['Lieu',[['desc','Description',1],['ambiance','Ambiance',1],['notes','Notes',1]]],univers:['Univers',[['desc','Description',1],['notes','Notes',1]]]};
  let CN=null,D=null,sha=null,cur='',dirty=new Set(),timer=0,busy=false,tried=false,lastCat='';
  const st=document.createElement('style');st.textContent=`
 .cn-set{margin:0 0 .5rem}.cn-set summary{font-size:.95rem;padding:.4rem 0}
 .cn{padding:.9rem;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:auto}
 .cn h2{margin:0;font:500 1.5rem var(--serif)}.cn textarea{min-height:6rem;font-size:1.05rem}
+.cn-tabs{display:flex;gap:.4rem;margin:.5rem 0}.cn-tabs button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.cn-f{margin:.5rem 0;border:1px solid var(--line);border-radius:6px;padding:.4rem .6rem}.cn-f summary{color:var(--ink);font-size:1rem}.cn .cn-f textarea{min-height:4rem}
+.cn-add{display:flex;flex-wrap:wrap;gap:.4rem}
 .cn-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 body:not(.cn-on) .cn{display:none}
 @media(min-width:1000px){body.cn-on main{max-width:74rem}
@@ -26,7 +31,7 @@ body:not(.cn-on) .cn{display:none}
  a.className='cn';a.setAttribute('aria-label','Carnet');wrap.append(left,a);v.appendChild(wrap);
  a.innerHTML='<div class="cn-top"><h2>Carnet</h2><button type="button" class="ghost" data-x>Revenir au texte</button></div><p class="cnt" id="cnr"></p>'
   +'<div id="cng"><p>Choisissez un mot de passe de carnet (10 caractères minimum), ou saisissez le vôtre. S’il est perdu, les notes le sont aussi.</p><input type="password" id="cnp" autocomplete="off" aria-label="Mot de passe du carnet"><label class="show"><input type="checkbox" id="cns"> Afficher</label><button type="button" id="cno">Ouvrir le carnet</button></div>'
-  +'<div id="cnm" hidden>'+F.map(([k,l])=>`<label for="cn-${k}">${l}</label><textarea id="cn-${k}" data-k="${k}"></textarea>`).join('')+'<p><button type="button" id="cnsave">Enregistrer le carnet</button></p><label for="cnold">Reprendre les notes d’une autre rubrique</label><select id="cnold"></select></div><p class="msg" id="cnmsg" role="status"></p>';
+  +'<div id="cnm" hidden><div class="cn-tabs"><button type="button" class="ghost" data-tab="cnn" aria-pressed="true">Notes</button><button type="button" class="ghost" data-tab="cnf" aria-pressed="false">Fiches</button></div><div id="cnn">'+F.map(([k,l])=>`<label for="cn-${k}">${l}</label><textarea id="cn-${k}" data-k="${k}"></textarea>`).join('')+'</div><div id="cnf" hidden><p class="cn-add">'+Object.entries(T).map(([k,[l]])=>`<button type="button" class="ghost" data-add="${k}">+ ${l}</button>`).join('')+'</p><div id="cnl"></div></div><p><button type="button" id="cnsave">Enregistrer le carnet</button></p><label for="cnold">Reprendre les notes d’une autre rubrique</label><select id="cnold"></select></div><p class="msg" id="cnmsg" role="status"></p>';
  const say=t=>q('#cnmsg').textContent=t;
  const btn=document.createElement('button');btn.type='button';btn.className='fsbtn';btn.textContent='Carnet';q('#edbox .edbtns').prepend(btn);
  const show=on=>{document.body.classList.toggle('cn-on',on);btn.setAttribute('aria-pressed',on);try{localStorage.setItem('cnOpen',on?1:0)}catch{}};
@@ -42,8 +47,15 @@ body:not(.cn-on) .cn{display:none}
  function draw(){
   const[k,n,p]=where(),r=(D&&D[k])||{};
   set.firstChild.textContent='Réglages du texte ('+p+', '+n+')';q('#cnr').textContent='Rubrique : '+n;
-  a.querySelectorAll('textarea').forEach(t=>t.value=r[t.dataset.k]||'');
+  list(r);a.querySelectorAll('textarea[data-k]').forEach(t=>t.value=r[t.dataset.k]||'');
   q('#cnold').innerHTML='<option value="">Choisir…</option>'+Object.keys(D||{}).filter(x=>x!==k).map(x=>`<option value="${rEsc(x)}">${rEsc(D[x].n||x)}</option>`).join('')}
+ // fiches : chacune est un champ « f:id » de la rubrique (null = supprimée)
+ const fiches=r=>Object.keys(r).filter(x=>x.startsWith('f:')&&r[x]&&T[r[x].type]);
+ const title=c=>T[c.type][0]+' : '+(c.nom||'sans nom');
+ function list(r,openId){const was=new Set([...a.querySelectorAll('.cn-f[open]')].map(x=>x.dataset.id));if(openId)was.add(openId);
+  q('#cnl').innerHTML=fiches(r).map(id=>{const c=r[id];return `<details class="cn-f" data-id="${id}"${was.has(id)?' open':''}><summary>${rEsc(title(c))}</summary>`
+   +[['nom','Nom'],...T[c.type][1]].map(([k,l,big])=>`<label>${l}${big?`<textarea data-ff="${k}">${rEsc(c[k]||'')}</textarea>`:`<input data-ff="${k}" value="${rEsc(c[k]||'')}">`}</label>`).join('')
+   +'<p><button type="button" class="ghost" data-del>Supprimer la fiche</button></p></details>'}).join('')||'<p class="empty">Aucune fiche dans cette rubrique.</p>'}
  function edit(k,f,val){const[,n]=where();(D[k]||(D[k]={})).n=D[k].n||n;D[k][f]=val;dirty.add(k+'|'+f);clearTimeout(timer);timer=setTimeout(save,15000);say('Notes non enregistrées.')}
  // fichier : admin -> dépôt du site, invité -> dépôt du lieu
  const url=()=>{const c=cfg();return{c,u:`https://api.github.com/repos/${c.o}/${c.r}/contents/${who==='moi'?'content/carnet.json':'carnet-invite.json'}`}};
@@ -74,9 +86,16 @@ body:not(.cn-on) .cn{display:none}
  q('#cno').onclick=async()=>{const p=q('#cnp').value;if(p.length<10)return say('10 caractères minimum.');
   try{say('Ouverture…');await open(p,true)}catch(e){CN=null;say(e.name==='OperationError'?'Mot de passe du carnet incorrect.':e.message)}};
  a.addEventListener('input',e=>{if(e.target.dataset.k&&D)edit(where()[0],e.target.dataset.k,e.target.value)});
+ a.addEventListener('input',e=>{const f=e.target.dataset.ff;if(!f||!D)return;const d=e.target.closest('.cn-f'),id=d.dataset.id,k=where()[0],c={...D[k][id],[f]:e.target.value};edit(k,id,c);d.querySelector('summary').textContent=title(c)});
+ a.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){a.querySelectorAll('[data-tab]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on);q('#'+x.dataset.tab).hidden=!on});return}
+  if(!D)return;const k=where()[0];
+  if(b.dataset.add){const id='f:'+Date.now().toString(36);edit(k,id,{type:b.dataset.add,nom:''});list(D[k],id);q(`.cn-f[data-id="${id}"] input`).focus()}
+  else if('del' in b.dataset){const id=b.closest('.cn-f').dataset.id;if(await confirmBox('Supprimer définitivement cette fiche ?','Supprimer')){edit(k,id,null);list(D[k]);save()}}});
  q('#cnsave').onclick=save;
  q('#cnold').onchange=async e=>{const from=e.target.value,[k]=where();if(!from)return;
   if(!await confirmBox('Ajouter ici les notes de « '+(D[from].n||from)+' » ? Elles restent aussi à leur place.','Ajouter les notes'))return draw();
+  fiches(D[from]).forEach(f=>{if(!(D[k]||{})[f])edit(k,f,{...D[from][f]})});
   F.forEach(([f])=>{if(D[from][f])edit(k,f,[(D[k]||{})[f],D[from][f]].filter(Boolean).join('\n\n'))});draw();save()};
  addEventListener('beforeunload',e=>{if(dirty.size){e.preventDefault();e.returnValue=''}});
  async function tick(){
