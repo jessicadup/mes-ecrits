@@ -27,11 +27,12 @@ function makeDuo(o){
   o.reset();S={on:true,tid:id,pid:null};q('#title').value=t.title;apply();o.view('new');scrollTo(0,0);o.msg('')}
 
  // Modifier un de ses passages
- function editPart(pid){
+ async function editPart(pid){
+  if(o.guard&&!await o.guard())return;
   const t=S.tid?find(o.get(),S.tid):null,p=t&&t.parts.find(x=>x.id===pid&&x.by===who);if(!p)return o.msg('Passage introuvable.');
   S.pid=pid;ED.set(p.html||plainToHtml(p.body));ED.setLH(p.lh||null);apply();o.upd();
   try{q('#edbox').scrollIntoView({behavior:'smooth',block:'start'})}catch{}
-  o.msg('Modification de votre passage.')}
+  o.msg('Modification de votre passage.');if(o.loaded)o.loaded()}
 
  // Publier : nouveau texte à deux voix, nouveau passage ou passage modifié (toujours appliqué sur la dernière version du texte)
  async function send(){
@@ -56,6 +57,7 @@ function makeDuo(o){
  // Supprimer un de ses passages (depuis l'éditeur)
  async function delPart(pid){
   if(!S.tid)return;
+  if(pid!==S.pid&&o.guard&&!await o.guard())return;
   if(!await confirmBox('Supprimer ce passage ? Il sera retiré définitivement.','Supprimer'))return;
   try{
    const{list,sha}=await o.ld(),x=find(list,S.tid);if(!x){o.msg('Ce texte n’existe plus.');return}
@@ -63,7 +65,7 @@ function makeDuo(o){
    const gone=!x.parts.length;if(gone)list.splice(list.indexOf(x),1);else duoCalc(x);
    await o.sv(list,sha);o.done(list);
    if(gone){o.reset();ED.exitFull();o.view('list');scrollTo(0,0)}
-   else{S.pid=null;ED.clear();ED.resetLH();apply();o.upd()}
+   else{S.pid=null;ED.clear();ED.resetLH();apply();o.upd();if(o.loaded)o.loaded()}
    o.msg('Passage supprimé.')
   }catch(e){o.msg(o.bad(e))}}
 
@@ -86,5 +88,5 @@ function makeDuo(o){
  q('#duorecap').onclick=ev=>{const b=ev.target.closest('button[data-a]');if(!b)return;
   if(b.dataset.a==='pedit')editPart(b.dataset.p);else if(b.dataset.a==='pdel')delPart(b.dataset.p)};
 
- return{on:()=>S.on,pid:()=>S.pid,toggle,reset,start,send,delPart,act}
+ return{on:()=>S.on,pid:()=>S.pid,tid:()=>S.tid,editPart,toggle,reset,start,send,delPart,act}
 }

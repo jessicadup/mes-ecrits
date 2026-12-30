@@ -8,6 +8,9 @@ const cnt=t=>({c:t.length,w:wordsOf(t)});
 const bad=e=>e.name==='OperationError'?'Mot de passe incorrect.':e.message;
 let editId=null,cur=[],lcur=[],PW=null,TOK='',LP=null,CP=null;
 const ED=initEditor($('#edbox'),'Écrivez ici…',{actions:true});
+// version ouverte (base), page où le texte est rangé (home), enregistrement en cours (saving)
+let base='',home='',saving=false;
+const snap=()=>({id:editId,base,home,duo:$('#duo').checked,tid:DU&&DU.tid(),pid:DU&&DU.pid(),title:$('#title').value,html:ED.html(),lh:ED.getLH(),date:$('#date').value,cat:$('#cat').value,catg:$('#catg').value});
 
 const S=JSON.parse(localStorage.getItem('cfg')||'{}');
 const host=location.hostname.endsWith('github.io')?location.hostname.split('.')[0]:'';
@@ -31,7 +34,7 @@ $('#unlock').onclick=async()=>{
  try{await refresh(true);
   if(!S.tok){const c=cfg(),o={owner:c.o,repo:c.r,repo2:c.r2,branch:c.b,tok:await lock({t:TOK},p)};localStorage.setItem('cfg',JSON.stringify(o));Object.assign(S,o)}
   $('#gate').hidden=true;$('#app').hidden=false;$('#lock').hidden=false;document.body.classList.add('has-lock');
-  SE.start();if(LP)autoLieu();
+  SE.start();(async()=>{if(LP)await autoLieu();await GD.offer(restore)})();
  }catch(e){PW=null;m(bad(e))}};
 
 
@@ -43,8 +46,8 @@ function view(v){
  if(v==='stats')renderStats();
  if(v==='cal')renderCal();
 }
-$('.menu').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.v==='new'&&(editId||DU.on()))reset();
+$('.menu').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v==='new'&&(editId||DU.on())&&await GD.abandon())reset();
  msg('');view(b.dataset.v)};
 
 // GitHub : chaque fichier est chiffré avant l'envoi (site : mot de passe du site ; lieu sûr : son propre mot de passe)
@@ -64,12 +67,13 @@ const meta=t=>{const n=t.n||(t.body!=null?cnt(t.body):null);return n?` · ${fr(n
 // Formulaire
 $('#date').value=today();
 $('#cat').onchange=()=>{$('#pwrow').hidden=$('#cat').value!=='grivois';fillCats()};
-function reset(){editId=null;['title','pw','file'].forEach(k=>$('#'+k).value='');ED.clear();ED.resetLH();$('#catg').value='';$('#date').value=today();$('#pub').textContent='Publier';$('#ftitle').textContent='Nouveau texte';DU.reset();upd()}
+function reset(){editId=null;['title','pw','file'].forEach(k=>$('#'+k).value='');ED.clear();ED.resetLH();$('#catg').value='';$('#date').value=today();$('#pub').textContent='Publier';$('#ftitle').textContent='Nouveau texte';DU.reset();upd();base='';home='';GD.mark()}
 $('#del').onclick=()=>delOrClear();
 function upd(){const n=cnt(ED.text());$('#cnt').textContent=n.c?`${fr(n.c)} caractères · ${fr(n.w)} mots · ⏳ ${Math.max(1,Math.ceil(n.w/200))} min de lecture`:''}
 ED.onInput(upd);
 
 $('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const n=f.name.toLowerCase();let h='';
+ if(ED.text()&&await choix('Importer ce fichier remplacera le texte affiché.',[['oui','Remplacer'],['non','Annuler']])!=='oui'){ev.target.value='';return}
  try{
   if(n.endsWith('.docx'))h=(await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()})).value;
   else if(n.endsWith('.pdf')){let t='';pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
@@ -82,29 +86,73 @@ $('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const n=f
  upd();msg('Fichier importé. Relisez le texte avant de publier.')};
 
 async function send(draft){
- const cg=$('#catg').value==='__new'?'':$('#catg').value,cat=$('#cat').value,title=$('#title').value.trim()||(draft?'Sans titre':''),text=ED.text(),html=ED.html(),date=$('#date').value,id=editId||Date.now().toString(36),wasEdit=!!editId;
+ if(saving)return;
+ const cg=$('#catg').value==='__new'?'':$('#catg').value,cat=$('#cat').value,title=$('#title').value.trim()||(draft?'Sans titre':''),text=ED.text(),html=ED.html(),date=$('#date').value,wasEdit=!!editId,sent=GD.sig();
+ let id=editId||Date.now().toString(36);
  if(!text)return msg('Il manque le texte.');
  if(!title)return msg('Il manque le titre.');
- const was=(cat==='grivois'?lcur:cur).find(x=>x.id===id);
- if(draft&&was&&!was.draft&&!await confirmBox('Ce texte est en ligne. Le retirer du site et le garder en brouillon ?','Retirer du site'))return;
- if(!draft&&!await confirmBox(`Mettre en ligne « ${title} » (${CATN[cat]}${cg?' › '+((cat==='grivois'?catsOf(lcur,'grivois'):catsOf(cur,'main')).find(c=>c.id===cg)||{name:''}).name:''}) ?`+annWarn(html)))return;
+ if(editId&&home&&home!==cat)return msg('Ce texte est rangé dans « '+CATN[home]+' » : remettez cette page avant d’enregistrer.');
+ const L=cat==='grivois',p=L?($('#pw').value||LP||''):PW;
+ if(L&&p.length<10)return msg('Mot de passe du lieu sûr : 10 caractères minimum.');
+ saving=true;
  try{
-  const base={id,date,title,body:text,html,n:cnt(text)};if(draft)base.draft=true;{const lhv=ED.getLH();if(lhv)base.lh=lhv}
-  if(cat==='grivois'){
-   const p=$('#pw').value||LP||'';if(p.length<10)return msg('Mot de passe du lieu sûr : 10 caractères minimum.');
-   msg('Enregistrement en cours…');
-   const{list,sha}=await load('lieu',p),i=list.findIndex(x=>x.id===id),e={...base,by:(i>=0&&list[i].by)||'moi'};if(cg)e.cat=cg;{const wl=statLog(i>=0?list[i]:null,text);if(wl)e.wl=wl}placeText(list,e);
-   i>=0?list[i]=e:list.push(e);await save(list,sha,'Mise a jour','lieu',p);markSeen(e);LP=p;lcur=list;renderLieu();
+  const was=(L?lcur:cur).find(x=>x.id===id);
+  if(draft&&was&&!was.draft&&!await confirmBox('Ce texte est en ligne. Le retirer du site et le garder en brouillon ?','Retirer du site'))return;
+  if(!draft&&!await confirmBox(`Mettre en ligne « ${title} » (${CATN[cat]}${cg?' › '+((L?catsOf(lcur,'grivois'):catsOf(cur,'main')).find(c=>c.id===cg)||{name:''}).name:''}) ?`+annWarn(html)))return;
+  msg('Enregistrement en cours…');
+  const store=L?'lieu':'main',{list,sha}=await load(store,p);
+  let i=list.findIndex(x=>x.id===id),copie=false;
+  // le texte a-t-il changé (ou disparu) depuis qu'on l'a ouvert ?
+  if(wasEdit&&base){
+   if(i<0){if(await choix('Ce texte a été supprimé depuis que vous l’avez ouvert (sur un autre appareil ?).',[['oui','Le recréer'],['non','Annuler']])!=='oui'){msg('');return}}
+   else if(empreinte(list[i])!==base){
+    const r=await choix('Ce texte a été modifié depuis que vous l’avez ouvert (sur un autre appareil ?).',[['deux','Garder les deux (la mienne en brouillon)'],['moi','Remplacer par ma version'],['non','Annuler']]);
+    if(r==='non'){msg('');return}
+    if(r==='deux'){copie=true;id=Date.now().toString(36);i=-1;draft=true}}}
+  const e={id,date,title:copie?title+' (autre version)':title,body:text,html,n:cnt(text)};if(draft)e.draft=true;{const lhv=ED.getLH();if(lhv)e.lh=lhv}
+  if(L)e.by=(i>=0&&list[i].by)||'moi';else e.category=cat;
+  if(cg)e.cat=cg;{const wl=statLog(i>=0?list[i]:null,text);if(wl)e.wl=wl}placeText(list,e);
+  i>=0?list[i]=e:list.push(e);
+  await save(list,sha,L?'Mise a jour':'Mise a jour du contenu',store,p);markSeen(e);
+  if(L){LP=p;lcur=list;renderLieu()}else{cur=list;renderMain(list);refresh()}
+  openAt(L?'lieu-moi':'main',cg);
+  if(draft){
+   // le brouillon reste ouvert : on continue à écrire
+   editId=id;home=cat;base=empreinte(e);DU.reset();$('#duorow').hidden=true;
+   if(copie)$('#title').value=e.title;
+   $('#pub').textContent='Publier';$('#ftitle').textContent='Modifier un texte';
+   GD.mark(copie?null:sent);
+   msg(copie?'Votre version est gardée à part, en brouillon. L’autre n’a pas été touchée.':'Brouillon enregistré. Il n’est pas visible sur le site.');
   }else{
-   msg('Enregistrement en cours…');
-   const{list,sha}=await load(),e={...base,category:cat},i=list.findIndex(x=>x.id===id);if(cg)e.cat=cg;{const wl=statLog(i>=0?list[i]:null,text);if(wl)e.wl=wl}placeText(list,e);
-   i>=0?list[i]=e:list.push(e);await save(list,sha,'Mise a jour du contenu');markSeen(e);refresh();
-  }
-  openAt(cat==='grivois'?'lieu-moi':'main',cg);reset();msg(draft?'Brouillon enregistré. Il n’est pas visible sur le site.':'Publié. Le texte apparaît sur le site dans une à deux minutes.');
-   if(wasEdit){ED.exitFull();view('list');scrollTo(0,0)}return true;
- }catch(err){msg(bad(err))}}
+   reset();msg('Publié. Le texte apparaît sur le site dans une à deux minutes.');
+   if(wasEdit){ED.exitFull();view('list');scrollTo(0,0)}}
+  return true;
+ }catch(err){msg(bad(err))}
+ finally{saving=false}}
 $('#pub').onclick=async()=>{if(DU.on()){if(await DU.send()){reset();msg('Publié.');ED.exitFull();view('list');scrollTo(0,0)}return}if(await send(false))ED.exitFull()};
-$('#draft').onclick=async()=>{if(DU.on())return;if(await send(true))ED.exitFull()};
+$('#draft').onclick=()=>{if(!DU.on())send(true)};
+
+// Ctrl+S (ou Cmd+S) : enregistre le brouillon, sans jamais retirer ni publier un texte
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='s'||!PW||$('#app').hidden||$('#v-new').hidden)return;
+ e.preventDefault();if(document.querySelector('.dlg'))return;
+ const was=($('#cat').value==='grivois'?lcur:cur).find(x=>x.id===editId);
+ if(DU.on()||(was&&!was.draft)){GD.flush();msg('Copie de secours faite sur cet appareil. Pour mettre en ligne, utilisez « '+$('#pub').textContent+' ».')}
+ else send(true)});
+
+// Copie de secours : remettre le formulaire dans l'état retrouvé
+async function restore(s){
+ reset();let duo=s.duo;
+ if(duo&&s.tid){
+  if(lcur.some(x=>x.id===s.tid)){DU.start(s.tid);if(s.pid)await DU.editPart(s.pid)}else duo=false}
+ else if(duo){$('#duo').checked=true;DU.toggle()}
+ if(!duo){
+  $('#cat').value=s.cat;$('#cat').onchange();if(s.cat==='grivois'&&LP)$('#pw').value=LP;
+  editId=s.id;base=s.base;home=s.home;
+  if(editId){$('#duorow').hidden=true;$('#ftitle').textContent='Modifier un texte';
+   const t=(s.cat==='grivois'?lcur:cur).find(x=>x.id===editId);$('#pub').textContent=t&&!t.draft?'Enregistrer les modifications':'Publier'}}
+ $('#title').value=s.title;$('#date').value=s.date;ED.set(s.html);ED.setLH(s.lh);
+ if(!duo&&s.catg&&s.catg!=='__new'){const c=$('#catg');if(![...c.options].some(x=>x.value===s.catg))c.add(new Option('Rubrique d’origine',s.catg));c.value=s.catg}
+ upd();view('new');msg('Texte retrouvé. Pensez à l’enregistrer.')}
 
 // Mes textes (site principal)
 const nDraft=()=>textsOf(cur).filter(t=>t.draft).length+textsOf(lcur).filter(t=>t.draft&&ownerOf(t)!=='invite').length;
@@ -139,16 +187,21 @@ async function treeAction(ev,store){
  const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
  const a=b.dataset.a,id=b.dataset.id,L=store==='lieu',pw=L?LP:PW,src=()=>L?lcur:cur;
  const sec=L?'grivois':'main',after=async list=>{if(L){lcur=list;renderLieu()}else await refresh()};
-  if(a==='dcont'||a==='ddel'){await DU.act(a,id);return}
+  if(a==='dcont'){if(!await GD.abandon())return;await DU.act(a,id);GD.mark();return}
+  if(a==='ddel'){await DU.act(a,id);return}
   if(b.dataset.by==='invite')return;
   {const tg=id&&src().find(x=>x.id===id);if(tg&&ownerOf(tg)==='invite')return}
   if(a==='tedit'){editTitleInline(b,async v=>{try{const{list,sha}=await load(store,pw),t=list.find(x=>x.id===id&&!isCat(x));if(!t)return msg('Texte introuvable.');
-    t.title=v;await save(list,sha,'Mise a jour',store,pw);msg('Titre modifié.');await after(list)}catch(e){msg(bad(e));await after(src())}});return}
+    const same=editId===id&&empreinte(t)===base;t.title=v;await save(list,sha,'Mise a jour',store,pw);
+    if(same){const d=GD.dirty();$('#title').value=v;base=empreinte(t);if(!d)GD.mark()}msg('Titre modifié.');await after(list)}catch(e){msg(bad(e));await after(src())}});return}
   try{
-  if(a==='edit'){const t=src().find(x=>x.id===id);if(!t)return;
-   editId=t.id;DU.reset();$('#duorow').hidden=true;$('#cat').value=L?'grivois':'main';$('#cat').onchange();$('#date').value=t.date||today();
+  if(a==='edit'){if(!await GD.abandon())return;
+   // on ouvre toujours la dernière version enregistrée
+   const{list}=await load(store,pw);if(L)lcur=list;else cur=list;
+   const t=list.find(x=>x.id===id&&!isCat(x));if(!t)return msg('Texte introuvable.');
+   editId=t.id;base=empreinte(t);home=L?'grivois':'main';DU.reset();$('#duorow').hidden=true;$('#cat').value=L?'grivois':'main';$('#cat').onchange();$('#date').value=t.date||today();
    $('#title').value=t.title;ED.set(t.html||plainToHtml(t.body));if(L)$('#pw').value=LP;$('#catg').value=t.cat||'';ED.setLH(t.lh||null);
-   upd();$('#pub').textContent=t.draft?'Publier':'Enregistrer les modifications';msg('Modification en cours.');$('#ftitle').textContent='Modifier un texte';view('new');scrollTo(0,0);return}
+   upd();$('#pub').textContent=t.draft?'Publier':'Enregistrer les modifications';msg('Modification en cours.');$('#ftitle').textContent='Modifier un texte';GD.mark();view('new');scrollTo(0,0);return}
   let text=null,name=null,dest=null;
   if(a==='del'){const t0=src().find(x=>x.id===id);if(!await confirmBox('Supprimer définitivement « '+(t0?t0.title:'ce texte')+' » ?','Supprimer'))return;text='Texte supprimé.'}
    else if(a==='trub'){const t0=src().find(x=>x.id===id);if(!t0)return;
@@ -239,7 +292,8 @@ const DU=makeDuo({who:'moi',ED,get:()=>lcur,bad,msg,upd,today,
   if(S.on){if(!c.disabled)pc=c.value;c.value='grivois';c.disabled=true}else if(c.disabled){c.disabled=false;c.value=pc}
   c.onchange();
   if(S.on&&S.tid&&LP)$('#pwrow').hidden=true;
-  $('#rowpd').hidden=!!S.tid}});
+  $('#rowpd').hidden=!!S.tid},
+ guard:()=>GD.abandon(),loaded:()=>GD.mark()});
 $('#duo').onchange=()=>DU.toggle();
 
 // Session : verrouillage après 5 minutes d'inactivité, bouton Verrouiller (le texte en cours est conservé), mots de passe transmis aux pages ouvertes d'ici (voir session.js)
@@ -248,7 +302,7 @@ const SE=makeSession({
  isOn:()=>!!PW&&!$('#app').hidden,
  creds:()=>({sp:PW,lp:LP,cp:CP}),
  async onLP(pw){if(LP||!PW||pw.length<10)return;try{const r=await load('lieu',pw);if(!r.sha)return;LP=pw;lcur=r.list;renderLieu()}catch{}},
- beforeLock:()=>{ED.exitFull();try{CALED.exitFull()}catch{}},
+ beforeLock:()=>{GD.flush();ED.exitFull();try{CALED.exitFull()}catch{}},
  clear:()=>{PW=null;TOK='';LP=null;lpSaved=null;CP=null},
  async restore(p){const t=(await unlock(S.tok,p)).t;TOK=t;PW=p;if(S.lp){try{LP=(await unlock(S.lp,p)).l}catch{}}if(S.cp){try{CP=(await unlock(S.cp,p)).c}catch{}}}});
 SE.wireLinks('.menu a.mbtn,#calprev');
@@ -274,3 +328,7 @@ function renderStats(){
 
 // Minuteur tomate et suivi de la session d'écriture (voir pomo.js)
 const PO=makePomo({ED,key:'pomo',msg});
+
+// Garde-fou : copie de secours et alertes (voir garde.js)
+const GD=makeGarde({ED,pw:()=>PW,snap,fail:msg});
+GD.mark();
