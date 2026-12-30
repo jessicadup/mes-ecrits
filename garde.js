@@ -8,7 +8,7 @@ function choix(text,opts){return new Promise(res=>{
  (document.fullscreenElement||document.webkitFullscreenElement||document.body).appendChild(d);p.lastChild.focus()})}
 
 // empreinte d'un texte enregistré : sert à savoir s'il a changé depuis qu'on l'a ouvert
-const empreinte=t=>t?JSON.stringify([t.title,t.html||t.body,t.date||'',!!t.draft,t.lh||'']):'';
+const empreinte=t=>t?JSON.stringify([t.title,t.html||t.body,t.date||'',!!t.draft,t.lh||''].concat(t.rev?[t.rev]:[])):'';
 
 // o:{ED, pw:()=>mot de passe, snap:()=>état du formulaire, fail:message}
 function makeGarde(o){

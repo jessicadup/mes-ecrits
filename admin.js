@@ -7,7 +7,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const cnt=t=>({c:t.length,w:wordsOf(t)});
 const bad=e=>e.name==='OperationError'?'Mot de passe incorrect.':e.message;
 let editId=null,cur=[],lcur=[],PW=null,TOK='',LP=null,CP=null;
-const ED=initEditor($('#edbox'),'Écrivez ici…',{actions:true});
+const ED=initEditor($('#edbox'),'Écrivez ici…',{actions:true,rich:true,focus:true});
 // version ouverte (base), page où le texte est rangé (home), enregistrement en cours (saving)
 let base='',home='',saving=false;
 const snap=()=>({id:editId,base,home,duo:$('#duo').checked,tid:DU&&DU.tid(),pid:DU&&DU.pid(),title:$('#title').value,html:ED.html(),lh:ED.getLH(),date:$('#date').value,cat:$('#cat').value,catg:$('#catg').value});
@@ -67,7 +67,7 @@ const meta=t=>{const n=t.n||(t.body!=null?cnt(t.body):null);return n?` · ${fr(n
 // Formulaire
 $('#date').value=today();
 $('#cat').onchange=()=>{$('#pwrow').hidden=$('#cat').value!=='grivois';fillCats()};
-function reset(){editId=null;['title','pw','file'].forEach(k=>$('#'+k).value='');ED.clear();ED.resetLH();$('#catg').value='';$('#date').value=today();$('#pub').textContent='Publier';$('#ftitle').textContent='Nouveau texte';DU.reset();upd();base='';home='';GD.mark()}
+function reset(){editId=null;['title','pw','file'].forEach(k=>$('#'+k).value='');ED.clear();ED.resetLH();$('#catg').value='';$('#date').value=today();$('#pub').textContent='Publier';$('#ftitle').textContent='Nouveau texte';DU.reset();bar(null);upd();base='';home='';GD.mark()}
 $('#del').onclick=()=>delOrClear();
 function upd(){const n=cnt(ED.text());$('#cnt').textContent=n.c?`${fr(n.c)} caractères · ${fr(n.w)} mots · ⏳ ${Math.max(1,Math.ceil(n.w/200))} min de lecture`:''}
 ED.onInput(upd);
@@ -85,7 +85,22 @@ $('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const n=f
  ED.set(h);if(!$('#title').value)$('#title').value=f.name.replace(/\.[^.]+$/,'');
  upd();msg('Fichier importé. Relisez le texte avant de publier.')};
 
-async function send(draft){
+// bandeau d'un texte en ligne : version de travail et retrait du site
+function bar(t){const b=$('#revbar');b.hidden=!t||!!t.draft;if(b.hidden)return;
+ $('#revtxt').textContent=t.rev?'Version en préparation : le site montre toujours l’ancienne.':'Ce texte est en ligne. « Enregistrer comme brouillon » garde vos retouches à part.';
+ $('#revdrop').hidden=!t.rev;$('#pub').textContent=t.rev?'Publier les modifications':'Enregistrer les modifications'}
+// remplit le formulaire avec la version de travail si elle existe
+function fill(t){const v=t.rev||t;$('#date').value=v.date||today();$('#title').value=v.title;ED.set(v.html||plainToHtml(v.body));
+ $('#catg').value=(t.rev&&t.rev.catg!=null?t.rev.catg:t.cat)||'';ED.setLH(v.lh||null);upd();bar(t);GD.mark()}
+$('#revoff').onclick=()=>send(true,true);
+$('#revdrop').onclick=async()=>{const L=home==='grivois',store=L?'lieu':'main',pw=L?LP:PW;
+ if(!await confirmBox('Abandonner la version en préparation ? Le texte en ligne ne change pas.','Abandonner la version'))return;
+ try{const{list,sha}=await load(store,pw),t=list.find(x=>x.id===editId&&!isCat(x));if(!t)return msg('Texte introuvable.');
+  if(empreinte(t)!==base)return msg('Ce texte a changé entre-temps : rouvrez-le depuis la liste.');
+  delete t.rev;await save(list,sha,'Mise a jour',store,pw);if(L){lcur=list;renderLieu()}else{cur=list;renderMain(list)}
+  base=empreinte(t);fill(t);msg('Version en préparation abandonnée.')}catch(e){msg(bad(e))}};
+
+async function send(draft,retire){
  if(saving)return;
  const cg=$('#catg').value==='__new'?'':$('#catg').value,cat=$('#cat').value,title=$('#title').value.trim()||(draft?'Sans titre':''),text=ED.text(),html=ED.html(),date=$('#date').value,wasEdit=!!editId,sent=GD.sig();
  let id=editId||Date.now().toString(36);
@@ -96,8 +111,7 @@ async function send(draft){
  if(L&&p.length<10)return msg('Mot de passe du lieu sûr : 10 caractères minimum.');
  saving=true;
  try{
-  const was=(L?lcur:cur).find(x=>x.id===id);
-  if(draft&&was&&!was.draft&&!await confirmBox('Ce texte est en ligne. Le retirer du site et le garder en brouillon ?','Retirer du site'))return;
+  if(retire&&!await confirmBox('Retirer « '+title+' » du site et le garder en brouillon ?','Retirer du site'))return;
   if(!draft&&!await confirmBox(`Mettre en ligne « ${title} » (${CATN[cat]}${cg?' › '+((L?catsOf(lcur,'grivois'):catsOf(cur,'main')).find(c=>c.id===cg)||{name:''}).name:''}) ?`+annWarn(html)))return;
   msg('Enregistrement en cours…');
   const store=L?'lieu':'main',{list,sha}=await load(store,p);
@@ -109,9 +123,17 @@ async function send(draft){
     const r=await choix('Ce texte a été modifié depuis que vous l’avez ouvert (sur un autre appareil ?).',[['deux','Garder les deux (la mienne en brouillon)'],['moi','Remplacer par ma version'],['non','Annuler']]);
     if(r==='non'){msg('');return}
     if(r==='deux'){copie=true;id=Date.now().toString(36);i=-1;draft=true}}}
-  const e={id,date,title:copie?title+' (autre version)':title,body:text,html,n:cnt(text)};if(draft)e.draft=true;{const lhv=ED.getLH();if(lhv)e.lh=lhv}
-  if(L)e.by=(i>=0&&list[i].by)||'moi';else e.category=cat;
-  if(cg)e.cat=cg;{const wl=statLog(i>=0?list[i]:null,text);if(wl)e.wl=wl}placeText(list,e);
+  const old=i>=0?list[i]:null,prev=old&&{wl:old.wl,body:(old.rev||old).body},lhv=ED.getLH();
+  const travail=draft&&!retire&&!!old&&!old.draft;
+  let e;
+  if(travail){
+   // le texte en ligne ne bouge pas : les retouches sont gardées à part
+   const rev={title,date,html,body:text};if(lhv)rev.lh=lhv;if(cg!==(old.cat||''))rev.catg=cg;
+   e={...old,rev};{const wl=statLog(prev,text);if(wl)e.wl=wl}}
+  else{
+   e={id,date,title:copie?title+' (autre version)':title,body:text,html,n:cnt(text)};if(draft)e.draft=true;if(lhv)e.lh=lhv;
+   if(L)e.by=(old&&old.by)||'moi';else e.category=cat;
+   if(cg)e.cat=cg;{const wl=statLog(prev,text);if(wl)e.wl=wl}placeText(list,e)}
   i>=0?list[i]=e:list.push(e);
   await save(list,sha,L?'Mise a jour':'Mise a jour du contenu',store,p);markSeen(e);
   if(L){LP=p;lcur=list;renderLieu()}else{cur=list;renderMain(list);refresh()}
@@ -120,9 +142,9 @@ async function send(draft){
    // le brouillon reste ouvert : on continue à écrire
    editId=id;home=cat;base=empreinte(e);DU.reset();$('#duorow').hidden=true;
    if(copie)$('#title').value=e.title;
-   $('#pub').textContent='Publier';$('#ftitle').textContent='Modifier un texte';
+   $('#pub').textContent='Publier';$('#ftitle').textContent='Modifier un texte';bar(e);
    GD.mark(copie?null:sent);
-   msg(copie?'Votre version est gardée à part, en brouillon. L’autre n’a pas été touchée.':'Brouillon enregistré. Il n’est pas visible sur le site.');
+   msg(copie?'Votre version est gardée à part, en brouillon. L’autre n’a pas été touchée.':travail?'Version de travail enregistrée. Le site montre toujours l’ancienne.':'Brouillon enregistré. Il n’est pas visible sur le site.');
   }else{
    reset();msg('Publié. Le texte apparaît sur le site dans une à deux minutes.');
    if(wasEdit){ED.exitFull();view('list');scrollTo(0,0)}}
@@ -135,8 +157,7 @@ $('#draft').onclick=()=>{if(!DU.on())send(true)};
 // Ctrl+S (ou Cmd+S) : enregistre le brouillon, sans jamais retirer ni publier un texte
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='s'||!PW||$('#app').hidden||$('#v-new').hidden)return;
  e.preventDefault();if(document.querySelector('.dlg'))return;
- const was=($('#cat').value==='grivois'?lcur:cur).find(x=>x.id===editId);
- if(DU.on()||(was&&!was.draft)){GD.flush();msg('Copie de secours faite sur cet appareil. Pour mettre en ligne, utilisez « '+$('#pub').textContent+' ».')}
+ if(DU.on()){GD.flush();msg('Copie de secours faite sur cet appareil. Pour mettre en ligne, utilisez « '+$('#pub').textContent+' ».')}
  else send(true)});
 
 // Copie de secours : remettre le formulaire dans l'état retrouvé
@@ -149,23 +170,43 @@ async function restore(s){
   $('#cat').value=s.cat;$('#cat').onchange();if(s.cat==='grivois'&&LP)$('#pw').value=LP;
   editId=s.id;base=s.base;home=s.home;
   if(editId){$('#duorow').hidden=true;$('#ftitle').textContent='Modifier un texte';
-   const t=(s.cat==='grivois'?lcur:cur).find(x=>x.id===editId);$('#pub').textContent=t&&!t.draft?'Enregistrer les modifications':'Publier'}}
+   const t=(s.cat==='grivois'?lcur:cur).find(x=>x.id===editId);$('#pub').textContent='Publier';bar(t)}}
  $('#title').value=s.title;$('#date').value=s.date;ED.set(s.html);ED.setLH(s.lh);
  if(!duo&&s.catg&&s.catg!=='__new'){const c=$('#catg');if(![...c.options].some(x=>x.value===s.catg))c.add(new Option('Rubrique d’origine',s.catg));c.value=s.catg}
  upd();view('new');msg('Texte retrouvé. Pensez à l’enregistrer.')}
 
 // Mes textes (site principal)
-const nDraft=()=>textsOf(cur).filter(t=>t.draft).length+textsOf(lcur).filter(t=>t.draft&&ownerOf(t)!=='invite').length;
+const nDraft=()=>textsOf(cur).filter(t=>t.draft||t.rev).length+textsOf(lcur).filter(t=>(t.draft||t.rev)&&ownerOf(t)!=='invite').length;
 async function refresh(strict){
  try{const{list,size}=await load();cur=list;pie(list,size);
   renderMain(list);
  }catch(e){if(strict)throw e;msg(bad(e))}}
 $('#list').onclick=ev=>treeAction(ev,'main');
 
-function renderMain(list){const m=t=>(t.date||'')+(t.draft?' · <span class="badge">brouillon</span>':'')+meta(t);
+function renderMain(list){const m=t=>(t.date||'')+(t.draft?' · <span class="badge">brouillon</span>':t.rev?' · <span class="badge">✎ version en préparation</span>':'')+meta(t);
  const tx=textsOf(list).filter(t=>t.category!=='grivois');
  let h='<h2 class="rh">Mots après maux</h2><p style="margin:.2rem 0 .8rem"><button class="ghost" data-a="cnew" data-sec="main">+ Nouvelle rubrique</button></p>'+treeHtml({texts:tx,cats:catsOf(list,'main'),meta:m,scope:'main',restTitle:TIROIR});
  $('#list').innerHTML=h;fillCats();draftBadge(nDraft())}
+
+// Recherche dans mes textes (titres et contenu, sans tenir compte des accents)
+const fold=s=>[...String(s).normalize('NFC')].map(c=>c.normalize('NFD')[0].toLowerCase()).join('').replace(/’/g,"'");
+function search(){
+ const q=fold($('#sq').value.trim()),r=$('#sres');$('#v-list').classList.toggle('searching',!!q);
+ if(!q){r.innerHTML='';return}
+ const all=[...textsOf(cur).filter(t=>t.category!=='grivois').map(t=>({t,s:'main'})),...textsOf(lcur).filter(t=>ownerOf(t)!=='invite'&&!isDuo(t)).map(t=>({t,s:'lieu'}))];
+ const hit=[];
+ for(const{t,s}of all){const v=t.rev||t,body=String(v.body||''),i=fold(body).indexOf(q);if(i<0&&!fold(v.title).includes(q))continue;
+  const a=Math.max(0,i-60),ex=i<0?'':(a?'…':'')+esc(body.slice(a,i))+'<mark>'+esc(body.slice(i,i+q.length))+'</mark>'+esc(body.slice(i+q.length,i+q.length+60))+'…';
+  hit.push(`<div class="item"><b>${esc(v.title)}</b><span>${s==='lieu'?'Le lieu sûr':'Mots après maux'}${t.draft?' · brouillon':t.rev?' · version en préparation':''}</span>${ex?`<p class="ex">${ex}</p>`:''}<button type="button" class="ghost" data-a="edit" data-id="${t.id}" data-store="${s}">Ouvrir</button></div>`)}
+ r.innerHTML=(hit.length?`<p class="cnt">${hit.length} texte${hit.length>1?'s':''}</p>`+hit.join(''):'<p class="empty">Aucun résultat.</p>')+(LP?'':'<p class="cnt">Le lieu sûr n’est pas inclus : affichez d’abord ses textes.</p>')}
+$('#sq').oninput=search;
+$('#sres').onclick=async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const q=fold($('#sq').value.trim());
+ await treeAction(ev,b.dataset.store);if(editId===b.dataset.id&&!$('#v-new').hidden)show(q)};
+// sélectionne le mot cherché dans le texte ouvert
+function show(q){const w=document.createTreeWalker(ED.el,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){const i=fold(n.nodeValue).indexOf(q);if(i<0)continue;
+  const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+q.length);const s=getSelection();s.removeAllRanges();s.addRange(r);
+  try{n.parentElement.scrollIntoView({block:'center'})}catch{}return}}
 
 // Catégories : liste déroulante du formulaire
 function fillCats(){const s=$('#catg');if(!s)return;const L=$('#cat').value==='grivois',keep=s.value;
@@ -192,7 +233,7 @@ async function treeAction(ev,store){
   if(b.dataset.by==='invite')return;
   {const tg=id&&src().find(x=>x.id===id);if(tg&&ownerOf(tg)==='invite')return}
   if(a==='tedit'){editTitleInline(b,async v=>{try{const{list,sha}=await load(store,pw),t=list.find(x=>x.id===id&&!isCat(x));if(!t)return msg('Texte introuvable.');
-    const same=editId===id&&empreinte(t)===base;t.title=v;await save(list,sha,'Mise a jour',store,pw);
+    const same=editId===id&&empreinte(t)===base&&!t.rev;if(t.rev&&t.rev.title===t.title)t.rev={...t.rev,title:v};t.title=v;await save(list,sha,'Mise a jour',store,pw);
     if(same){const d=GD.dirty();$('#title').value=v;base=empreinte(t);if(!d)GD.mark()}msg('Titre modifié.');await after(list)}catch(e){msg(bad(e));await after(src())}});return}
   try{
   if(a==='edit'){if(!await GD.abandon())return;
@@ -200,8 +241,8 @@ async function treeAction(ev,store){
    const{list}=await load(store,pw);if(L)lcur=list;else cur=list;
    const t=list.find(x=>x.id===id&&!isCat(x));if(!t)return msg('Texte introuvable.');
    editId=t.id;base=empreinte(t);home=L?'grivois':'main';DU.reset();$('#duorow').hidden=true;$('#cat').value=L?'grivois':'main';$('#cat').onchange();$('#date').value=t.date||today();
-   $('#title').value=t.title;ED.set(t.html||plainToHtml(t.body));if(L)$('#pw').value=LP;$('#catg').value=t.cat||'';ED.setLH(t.lh||null);
-   upd();$('#pub').textContent=t.draft?'Publier':'Enregistrer les modifications';msg('Modification en cours.');$('#ftitle').textContent='Modifier un texte';GD.mark();view('new');scrollTo(0,0);return}
+   if(L)$('#pw').value=LP;
+   $('#pub').textContent='Publier';msg('Modification en cours.');$('#ftitle').textContent='Modifier un texte';fill(t);view('new');scrollTo(0,0);return}
   let text=null,name=null,dest=null;
   if(a==='del'){const t0=src().find(x=>x.id===id);if(!await confirmBox('Supprimer définitivement « '+(t0?t0.title:'ce texte')+' » ?','Supprimer'))return;text='Texte supprimé.'}
    else if(a==='trub'){const t0=src().find(x=>x.id===id);if(!t0)return;
@@ -220,7 +261,7 @@ const{list,sha}=await load(store,pw);let nl=list;
   else if(a==='cdel'){if(dest)moveTexts(list,id,dest,sec);removeCat(list,id)}
    else if(a==='trub'){const i=list.findIndex(x=>x.id===id&&!isCat(x));if(i<0)return msg('Texte introuvable.');
     const tg=dest.mode==='new'?addCat(list,sec,dest.name):dest.mode==='cat'?list.find(x=>x.id===dest.id&&isCat(x)):null;
-    const e={...list[i]};if(tg)e.cat=tg.id;else delete e.cat;placeText(list,e);list[i]=e;openAt(L?'lieu-moi':'main',tg?tg.id:null)}
+    const e={...list[i]};if(tg)e.cat=tg.id;else delete e.cat;if(e.rev){e.rev={...e.rev};delete e.rev.catg}placeText(list,e);list[i]=e;openAt(L?'lieu-moi':'main',tg?tg.id:null)}
   else if(a==='cup'||a==='cdown')moveCat(list,id,a==='cup'?-1:1);
   else if(a==='tup'||a==='tdown')moveText(list,id,a==='tup'?-1:1);
   await save(nl,sha,'Mise a jour',store,pw);if(text)msg(text);await after(nl);
@@ -228,7 +269,7 @@ const{list,sha}=await load(store,pw);let nl=list;
 
 // Le lieu sûr (fichier séparé, son propre mot de passe)
 function renderLieu(){if(LP&&PW&&lpSaved!==LP){lpSaved=LP;saveLP();syncAcces()}
- const vis=textsOf(lcur).filter(t=>!(ownerOf(t)==='invite'&&t.draft)),m=t=>(t.date||'')+(t.draft?' · <span class="badge">brouillon</span>':'')+meta(t);
+ const vis=textsOf(lcur).filter(t=>!(ownerOf(t)==='invite'&&t.draft)),m=t=>(t.date||'')+(t.draft?' · <span class="badge">brouillon</span>':t.rev?' · <span class="badge">✎ version en préparation</span>':'')+meta(t);
  $('#llist').innerHTML='<h2 class="rh">Mes textes</h2><p style="margin:.2rem 0 .8rem"><button class="ghost" data-a="cnew" data-sec="grivois" data-by="moi">+ Nouvelle rubrique</button></p>'
   +treeHtml({texts:vis.filter(t=>ownerOf(t)!=='invite'&&!isDuo(t)),cats:catsOf(lcur,'grivois','moi'),meta:m,scope:'lieu-moi',restTitle:TIROIR})
   +(vis.some(isDuo)?'<h2 class="rh">À quatre mains</h2>'+duoHtml({texts:vis,who:'moi'}):'')

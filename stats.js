@@ -45,7 +45,7 @@ function statEvents(entries,who){
  const ev=[];
  const add=(x,date,draft,rub)=>{const wl=x.wl||{};let sum=0;
   for(const d in wl){if(wl[d]>0)ev.push({d,w:wl[d],dr:draft,r:rub});sum+=wl[d]}
-  const old=Math.max(0,wordsOf(x.body)-sum);if(old>0&&date)ev.push({d:date,w:old,dr:draft,r:rub})};
+  const old=Math.max(0,wordsOf((x.rev||x).body)-sum);if(old>0&&date)ev.push({d:date,w:old,dr:draft,r:rub})};
  for(const{t,rub}of entries){
   if(isDuo(t)){for(const p of t.parts)if(p.by===who)add(p,p.date||t.date,false,rub)}
   else add(t,t.date,!!t.draft,rub)}

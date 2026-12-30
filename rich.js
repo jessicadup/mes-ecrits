@@ -42,6 +42,27 @@ const plainToHtml=t=>String(t||'').split(/\n{2,}/).filter(p=>p.trim()).map(p=>'<
 function htmlToText(h){const d=document.createElement('div');d.innerHTML=sanitize(h);d.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
  return [...d.childNodes].map(n=>n.nodeType===3?n.nodeValue:/^(UL|OL)$/.test(n.nodeName)?[...n.children].map(l=>'• '+l.textContent).join('\n'):n.textContent).join('\n\n').replace(/\n{3,}/g,'\n\n').trim()}
 
+// Collage (Word, Google Docs, page web) : on garde gras, italique, souligné, titres et listes ; couleurs et polices sont retirées
+const P_BLOCK={P:'p',DIV:'p',H1:'h2',H2:'h2',H3:'h3',H4:'h3',UL:'ul',OL:'ol',LI:'li',BLOCKQUOTE:'p',TR:'p'};
+function cleanPaste(h){
+ const d=new DOMParser().parseFromString(h||'','text/html');
+ const walk=(n,pre)=>[...n.childNodes].map(c=>{
+  if(c.nodeType===3){const t=pre?c.nodeValue:c.nodeValue.replace(/[ \t\r\n]+/g,' ');return /^ $/.test(t)&&/^(BODY|UL|OL|DIV|TABLE|TBODY)$/.test(n.nodeName)?'':rEsc(t)}
+  if(c.nodeType!==1||/^(SCRIPT|STYLE|TEMPLATE|TITLE|META|SVG|MATH)$/i.test(c.tagName))return'';
+  const t=c.tagName.toUpperCase(),st=c.getAttribute('style')||'';
+  if(/mso-list:\s*ignore/i.test(st))return'';
+  if(t==='BR')return'<br>';
+  let x=walk(c,pre||/white-space:\s*pre/i.test(st));
+  const w=(st.match(/font-weight:\s*(\w+)/i)||[])[1];
+  if((/^(B|STRONG)$/.test(t)&&!/^(normal|400)$/i.test(w||''))||/^(bold|[6-9]00)$/i.test(w||''))x=x?'<b>'+x+'</b>':x;
+  if((/^(I|EM)$/.test(t)&&!/font-style:\s*normal/i.test(st))||/font-style:\s*italic/i.test(st))x=x?'<i>'+x+'</i>':x;
+  if(t==='U'||/text-decoration[^;]*underline/i.test(st)&&t!=='A')x=x?'<u>'+x+'</u>':x;
+  const b=P_BLOCK[t];if(!b)return x;
+  // pas de paragraphe dans un paragraphe
+  if(b!=='ul'&&b!=='ol'&&b!=='li'&&/<(p|h2|h3|ul|ol)>/.test(x))return x;
+  return x.replace(/<br>|<\/?[biu]>|\s|&nbsp;/g,'')?'<'+b+'>'+x+'</'+b+'>':''}).join('');
+ return sanitize(walk(d.body,false))}
+
 function confirmBox(text,yes){return new Promise(res=>{
  const d=document.createElement('div');d.className='dlg';
  d.innerHTML='<div role="dialog" aria-modal="true"><p class="t"></p><p class="row" style="flex-wrap:wrap"><button class="ok"></button><button class="ghost no" type="button">Annuler</button></p></div>';
@@ -88,6 +109,14 @@ function confirmBox(text,yes){return new Promise(res=>{
 body.ed-lock{overflow:hidden}
 .edwrap.is-full .stick{top:0}
 .tbar2{margin-top:.35rem}
+.fzbar{display:none;margin-right:auto}
+.edwrap.focus .tbar,.edwrap.focus .rib3,.edwrap.focus .chpop,.edwrap.focus .anbar,.edwrap.focus .anlist,.edwrap.focus .edbtns,.edwrap.focus .pchip,.edwrap.focus>.cn,.edwrap.focus .hint:not(#cnt){display:none!important}
+.edwrap.focus .fzbar{display:block}
+.edwrap.focus .stick{box-shadow:none}
+.edwrap.focus.is-full{padding-right:1.2rem!important}
+.edwrap.focus>*{max-width:42rem;margin-left:auto;margin-right:auto}
+.edwrap.focus .ed{border-color:transparent;background:transparent;font-size:1.3rem}
+.edwrap.focus #cnt{text-align:center;color:var(--soft,#6f7780)}
 .tbar button.anb{width:auto;gap:.4rem;padding:0 .75rem;font-size:.85rem}
 .chpop,.anbar{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin:.35rem 0 0;padding:.4rem;border:1px solid var(--line,#dde2dc);border-radius:10px;background:var(--card,#fbfcfa)}
 .chpop button{min-width:2.3rem;height:2.3rem;padding:0 .4rem;border:1px solid var(--line,#dde2dc);border-radius:6px;background:none;color:var(--ink,#3a3f46);font:1.05rem Georgia,serif;cursor:pointer}
@@ -160,7 +189,7 @@ function initEditor(box,ph,opts){
  box.innerHTML=`<div class="edwrap"><div class="stick">${bar}${rib3}
  <div class="chpop" hidden role="group" aria-label="Autres caractères">${CHARS.map(([c,t,l])=>`<button type="button" data-c2="${c}" title="${t}" aria-label="${t}">${l||c}</button>`).join('')}</div>
  <div class="anbar" hidden></div>
- <div class="edhead"><span class="edbtns"><button type="button" class="fsbtn" data-f="full" aria-pressed="false">Plein écran</button></span></div></div>
+ <div class="edhead">${opts.focus?'<span class="fzbar"><button type="button" class="fsbtn" data-f="save">Enregistrer comme brouillon</button></span><button type="button" class="fsbtn fz" data-f="focus" aria-pressed="false">Concentration</button>':''}<span class="edbtns"><button type="button" class="fsbtn" data-f="full" aria-pressed="false">Plein écran</button></span></div></div>
  <p class="edmsg" role="status"></p>
  <div class="ed" contenteditable="true" role="textbox" aria-multiline="true" data-ph="${ph||''}"></div>
  <div class="anlist" hidden></div>
@@ -262,13 +291,17 @@ function initEditor(box,ph,opts){
    else if(v==='p'){run('formatBlock','p');if(!collapsed())applySize(1)}
    else if(!collapsed())applySize(v)}
   s.selectedIndex=0}});
- ed.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t)});
+ ed.addEventListener('paste',e=>{e.preventDefault();const cd=e.clipboardData||window.clipboardData,t=cd.getData('text/plain');
+  if(opts.rich){const h=cd.getData('text/html'),c=h?cleanPaste(h):'';
+   // un seul paragraphe : on l'insère dans la ligne en cours
+   if(c){const one=c.match(/^<p>([\s\S]*)<\/p>$/);if(exec('insertHTML',one&&!one[1].includes('<p>')?one[1]:c)){fire();return}}}
+  document.execCommand('insertText',false,t)});
 
  // Plein écran : API du navigateur, avec repli « maison » (bloc fixe) si elle n'est pas disponible (iPhone, etc.)
  const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
  const isFull=()=>wrap.classList.contains('is-full');
  const setUI=on=>{wrap.classList.toggle('is-full',on);fsb.textContent=on?'Quitter le plein écran':'Plein écran';fsb.setAttribute('aria-pressed',String(on));
-  if(!on){wrap.classList.remove('fb');document.body.classList.remove('ed-lock');box.querySelector('.edmsg').textContent=''}};
+  if(!on){setFocus(false);wrap.classList.remove('fb');document.body.classList.remove('ed-lock');box.querySelector('.edmsg').textContent=''}};
  const enter=()=>{if(isFull())return;
   const rq=wrap.requestFullscreen||wrap.webkitRequestFullscreen;
   const fb=()=>{wrap.classList.add('fb');document.body.classList.add('ed-lock');setUI(true)};
@@ -278,6 +311,11 @@ function initEditor(box,ph,opts){
   if(fsEl()===wrap){try{const p=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(p&&p.catch)p.catch(()=>{})}catch{}}
   setUI(false)};
  fsb.onmousedown=e=>e.preventDefault();fsb.onclick=()=>isFull()?exit():enter();
+ // Concentration : plein écran sans outils, seulement le texte et le décompte
+ const fz=box.querySelector('[data-f=focus]');
+ function setFocus(on){wrap.classList.toggle('focus',on);if(fz){fz.textContent=on?'Quitter la concentration':'Concentration';fz.setAttribute('aria-pressed',String(on));const d=box.querySelector('#draft'),v=box.querySelector('[data-f=save]');if(on&&d&&v)v.hidden=d.hidden}}
+ if(fz){fz.onmousedown=e=>e.preventDefault();fz.onclick=()=>{if(wrap.classList.contains('focus'))return exit();setFocus(true);enter()};
+  const sv=box.querySelector('[data-f=save]');sv.onmousedown=e=>e.preventDefault();sv.onclick=()=>{const d=box.querySelector('#draft');if(d&&!d.hidden)d.click()}}
   const onFs=()=>{if(!fsEl()&&isFull()&&!wrap.classList.contains('fb'))setUI(false)};
  document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wrap.classList.contains('fb'))exit()});
