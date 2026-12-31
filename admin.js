@@ -373,3 +373,8 @@ const PO=makePomo({ED,key:'pomo',msg});
 // Garde-fou : copie de secours et alertes (voir garde.js)
 const GD=makeGarde({ED,pw:()=>PW,snap,fail:msg});
 GD.mark();
+
+// Arrivée depuis la page d'accueil : le mot de passe est lu une seule fois, effacé, puis la connexion se fait toute seule
+addEventListener('DOMContentLoaded',()=>{let v=null;
+ try{v=JSON.parse(sessionStorage.getItem('passe'));sessionStorage.removeItem('passe')}catch{}
+ if(v&&v.r==='moi'&&Date.now()-v.t<30000){$('#gpw').value=v.p;$('#unlock').click()}});

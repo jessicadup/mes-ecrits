@@ -179,3 +179,8 @@ function renderStats(){
 
 // Minuteur tomate et suivi de la session d'écriture (voir pomo.js)
 const PO=makePomo({ED,key:'pomoL',msg});
+
+// Arrivée depuis la page d'accueil : le mot de passe est lu une seule fois, effacé, puis la connexion se fait toute seule
+addEventListener('DOMContentLoaded',()=>{let v=null;
+ try{v=JSON.parse(sessionStorage.getItem('passe'));sessionStorage.removeItem('passe')}catch{}
+ if(v&&v.r==='invite'&&Date.now()-v.t<30000){$('#gpw').value=v.p;$('#unlock').click()}});
